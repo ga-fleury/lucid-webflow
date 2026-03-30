@@ -1,0 +1,565 @@
+---
+// Code Injection Admin Page
+import AdminNav from '../../components/AdminNav.astro';
+import { getSiteConfig, scanSitePages, getSiteInfo } from '../../lib/webflow-helpers.js';
+
+// Server-side data loading
+const { user, isAuthenticated } = Astro.locals;
+
+if (!isAuthenticated) {
+    return Astro.redirect('/lucid/auth');
+}
+
+// Get site configuration from environment
+const env = Astro.locals?.runtime?.env;
+const siteConfig = getSiteConfig(env);
+
+// Get site information and scan pages
+let pagesData = null;
+let siteInfo = null;
+let errorMessage = null;
+
+try {
+    if (siteConfig.hasSiteId) {
+        // Get access token from session
+        const accessToken = user?.accessToken;
+        
+        // Fetch site information and pages in parallel
+        const [siteInfoResult, pagesResult] = await Promise.all([
+            getSiteInfo(siteConfig.siteId, accessToken),
+            scanSitePages(siteConfig.siteId, accessToken)
+        ]);
+        
+        siteInfo = siteInfoResult;
+        pagesData = pagesResult;
+    } else {
+        errorMessage = "WEBFLOW_SITE_ID not configured in environment variables";
+    }
+} catch (error) {
+    console.error('Error loading site data:', error);
+    errorMessage = `Failed to load site data: ${error.message}`;
+}
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Injection - Lucid Framework</title>
+    <link rel="stylesheet" href="/lucid/styles/code-injection.css">
+</head>
+<body>
+    <div class="container">
+        <AdminNav />
+
+        <header class="page-header">
+            <h1>📝 Code Injection Manager</h1>
+            <div class="user-info">
+                <span>👤 {user?.userEmail}</span>
+                <a href="/lucid/auth/logout" class="btn btn-secondary">Logout</a>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <!-- Site Information -->
+            <div class="site-info" data-site-id={siteConfig.siteId}>
+                <h2>🌐 Site: {siteInfo?.displayName || siteConfig.siteId}</h2>
+                {siteInfo?.customDomain && (
+                    <p class="site-domain">🔗 <a href={`https://${siteInfo.customDomain}`} target="_blank">{siteInfo.customDomain}</a></p>
+                )}
+                <div class="site-stats">
+                    <span class="stat">
+                        📄 {pagesData?.totalPages || 0} Pages
+                    </span>
+                    <span class="stat">
+                        🔧 {siteConfig.hasCredentials ? 'Authenticated' : 'No Credentials'}
+                    </span>
+                    <span class="stat">
+                        ⏰ Last Scan: {pagesData?.scannedAt ? new Date(pagesData.scannedAt).toLocaleTimeString() : 'Never'}
+                    </span>
+                    {siteInfo?.lastUpdated && (
+                        <span class="stat">
+                            📝 Updated: {new Date(siteInfo.lastUpdated).toLocaleDateString()}
+                        </span>
+                    )}
+                </div>
+                <button id="refreshPages" class="btn btn-secondary">🔄 Refresh Pages</button>
+            </div>
+
+            <!-- Code Injection Form -->
+            <div class="code-injection-form">
+                <h3>💻 Custom Code Injection</h3>
+                
+                <div class="form-grid">
+                    <!-- Page Selection -->
+                    <div class="form-group">
+                        <label for="pageSelect">📄 Select Page:</label>
+                        <select id="pageSelect" class="form-control">
+                            <option value="">Choose a page...</option>
+                            {pagesData?.pages?.map((page) => (
+                                <option value={page.id} data-page-name={page.displayName}>
+                                    {page.displayName} {page.isHome ? '(Home)' : ''} - /{page.slug || ''}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <!-- Script Configuration -->
+                    <div class="form-group">
+                        <label for="scriptName">📝 Script Name:</label>
+                        <input type="text" id="scriptName" class="form-control" placeholder="">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="injectionLocation">📍 Location:</label>
+                        <select id="injectionLocation" class="form-control">
+                            <option value="head">Header (in &lt;head&gt;)</option>
+                            <option value="footer" selected>Footer (before &lt;/body&gt;)</option>
+                        </select>
+                    </div>
+
+                    <!-- Code Options -->
+                    <div class="form-group">
+                        <label>⚙️ Processing Options:</label>
+                        <div class="checkboxes">
+                            <label><input type="checkbox" id="minifyCode" checked> Minify Code</label>
+                            <label><input type="checkbox" id="wrapIIFE" checked> Wrap in IIFE</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Code Editor -->
+                <div class="form-group">
+                    <label for="codeEditor">🔧 JavaScript Code:</label>
+                    <div id="monacoEditor" class="monaco-editor"></div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="form-actions">
+                    <button id="previewCode" class="btn btn-secondary">👁️ Preview</button>
+                    <button id="processAndInject" class="btn btn-success">🚀 Process & Inject Code</button>
+                </div>
+
+                <!-- Status Display -->
+                <div id="processStatus" class="process-status" style="display: none;">
+                    <h4>📊 Processing Status</h4>
+                    <div id="statusSteps" class="status-steps"></div>
+                    <div id="codePreview" class="code-preview" style="display: none;">
+                        <h5>Processed Code:</h5>
+                        <pre id="processedCode" class="code-display"></pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Injection History -->
+            <div class="injection-history" id="injectionHistory">
+                <h3>📋 Injection History</h3>
+                <div id="historyList" class="history-list">
+                    <p class="no-history">No injections yet. Select a page and add some code!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Messages -->
+        <div id="statusMessages" class="status-messages"></div>
+    </div>
+
+<script>
+// Initialize the code injection interface
+class CodeInjectionManager {
+    constructor() {
+        this.editor = null;
+        // Get site ID from environment - need to extract from the server-side data
+        // For now, we'll use a method to get it from the page data
+        this.siteId = this.extractSiteId();
+        this.injectionHistory = JSON.parse(localStorage.getItem('injectionHistory') || '[]');
+        this.init();
+    }
+    
+    extractSiteId() {
+        // Try to get site ID from a data attribute or hidden field
+        const siteIdElement = document.querySelector('[data-site-id]');
+        if (siteIdElement) {
+            return siteIdElement.getAttribute('data-site-id');
+        }
+        
+        // Fallback: extract from site info, but this might be the display name
+        const siteHeader = document.querySelector('.site-info h2')?.textContent;
+        const siteName = siteHeader?.replace('🌐 Site: ', '').trim() || 'unknown-site';
+        
+        console.log('Extracted site ID/name:', siteName);
+        return siteName;
+    }
+
+    async init() {
+        console.log('CodeInjectionManager initialized');
+        this.setupEventListeners();
+        this.loadMonacoEditor();
+        this.renderInjectionHistory();
+        this.updateScriptName();
+    }
+
+    updateScriptName() {
+        const pageSelect = document.getElementById('pageSelect');
+        const scriptNameInput = document.getElementById('scriptName');
+        
+        if (pageSelect && scriptNameInput && pageSelect.value) {
+            const selectedOption = pageSelect.options[pageSelect.selectedIndex];
+            const pageName = selectedOption.dataset.pageName || selectedOption.text;
+            const cleanName = pageName.toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9-]/g, '');
+            scriptNameInput.value = `${cleanName}`;
+        } else if (scriptNameInput) {
+            scriptNameInput.value = `customScript`;
+        }
+    }
+
+    async loadMonacoEditor() {
+        try {
+            // Check if Monaco is already loaded
+            if (window.monaco) {
+                this.createEditor();
+                return;
+            }
+
+            // Load Monaco Editor using dynamic import approach
+            window.require = window.require || {};
+            window.require.paths = { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' };
+
+            // Load the loader script
+            const loaderScript = document.createElement('script');
+            loaderScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.js';
+            loaderScript.onload = () => {
+                // Configure require
+                if (window.require && window.require.config) {
+                    window.require.config({
+                        paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' }
+                    });
+
+                    // Load Monaco
+                    window.require(['vs/editor/editor.main'], () => {
+                        this.createEditor();
+                    });
+                } else {
+                    console.error('RequireJS not available');
+                    this.fallbackToTextarea();
+                }
+            };
+            loaderScript.onerror = () => {
+                console.error('Failed to load Monaco loader');
+                this.fallbackToTextarea();
+            };
+            document.head.appendChild(loaderScript);
+
+        } catch (error) {
+            console.error('Failed to load Monaco Editor:', error);
+            this.fallbackToTextarea();
+        }
+    }
+
+    createEditor() {
+        try {
+            this.editor = monaco.editor.create(document.getElementById('monacoEditor'), {
+                value: this.getDefaultCode(),
+                language: 'javascript',
+                theme: 'vs-dark',
+                automaticLayout: true,
+                fontSize: 14,
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                wordWrap: 'on'
+            });
+            console.log('Monaco Editor loaded successfully');
+        } catch (error) {
+            console.error('Failed to create Monaco Editor:', error);
+            this.fallbackToTextarea();
+        }
+    }
+
+    fallbackToTextarea() {
+        // Create a fallback textarea if Monaco fails to load
+        const editorContainer = document.getElementById('monacoEditor');
+        if (editorContainer) {
+            editorContainer.innerHTML = `
+                <textarea id="fallbackEditor" style="width: 100%; height: 400px; font-family: monospace; font-size: 14px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #1e1e1e; color: #d4d4d4; resize: vertical;">
+${this.getDefaultCode()}
+                </textarea>
+            `;
+            
+            // Create a mock editor object for compatibility
+            this.editor = {
+                getValue: () => document.getElementById('fallbackEditor').value,
+                setValue: (value) => document.getElementById('fallbackEditor').value = value
+            };
+            
+            console.log('Using fallback textarea editor');
+        }
+    }
+
+    setupEventListeners() {
+        // Page selection dropdown
+        document.getElementById('pageSelect')?.addEventListener('change', (e) => {
+            this.selectPage(e.target.value, e.target.options[e.target.selectedIndex]?.dataset.pageName);
+            this.updateScriptName();
+        });
+
+        // Form submission handlers  
+        document.getElementById('previewCode')?.addEventListener('click', () => this.previewCode());
+        document.getElementById('processAndInject')?.addEventListener('click', () => this.processAndInject());
+        
+        // Refresh pages handler
+        document.getElementById('refreshPages')?.addEventListener('click', () => this.refreshPages());
+    }
+
+    getDefaultCode() {
+        return `// Custom JavaScript for your Webflow page
+        function logThis() {
+            console.log('this');
+        }
+        logThis();`;
+    }
+
+    previewCode() {
+        if (!this.editor) return;
+
+        const code = this.editor.getValue();
+        const previewWindow = window.open('', '_blank', 'width=800,height=600');
+        const htmlContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Code Preview</title>
+                <style>
+                    body { font-family: monospace; padding: 20px; background: #1e1e1e; color: #fff; }
+                    pre { background: #2d2d2d; padding: 15px; border-radius: 5px; overflow: auto; }
+                </style>
+            </head>
+            <body>
+                <h1>Code Preview</h1>
+                <pre>${this.escapeHtml(code)}</pre>
+                <hr>
+                <h2>Execution (if safe):</h2>
+                <scr` + `ipt>${code}</scr` + `ipt>
+            </body>
+            </html>
+        `;
+        previewWindow.document.write(htmlContent);
+    }
+
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    selectPage(pageId, pageName) {
+        if (!pageId) {
+            this.selectedPageId = null;
+            this.selectedPageName = null;
+            return;
+        }
+
+        this.selectedPageId = pageId;
+        this.selectedPageName = pageName || pageId;
+
+        this.showStatus(`Selected page: ${this.selectedPageName}`, 'success');
+    }
+
+
+    async processAndInject() {
+        // Validate inputs
+        if (!this.selectedPageId) {
+            this.showStatus('Please select a page first', 'warning');
+            return;
+        }
+
+        if (!this.editor) {
+            this.showStatus('Code editor not ready', 'error');
+            return;
+        }
+
+        const code = this.editor.getValue();
+        if (!code.trim()) {
+            this.showStatus('Please enter some code to inject', 'warning');
+            return;
+        }
+
+        const scriptName = document.getElementById('scriptName').value.trim();
+        if (!scriptName) {
+            this.showStatus('Please enter a script name', 'warning');
+            return;
+        }
+
+        // Show processing status
+        const statusDiv = document.getElementById('processStatus');
+        const stepsDiv = document.getElementById('statusSteps');
+        stepsDiv.innerHTML = ''; // Clear previous steps
+        statusDiv.style.display = 'block';
+
+        try {
+            console.log('Processing with site ID:', this.siteId);
+            
+            // Step 1: Bundle code
+            this.updateProcessStep('Bundling and minifying code...', 'processing', stepsDiv);
+            
+            const bundleOptions = {
+                minify: document.getElementById('minifyCode').checked,
+                wrapInIIFE: document.getElementById('wrapIIFE').checked
+            };
+
+            const bundleResult = this.bundleCodeLocally(code, bundleOptions);
+            this.updateProcessStep('✅ Code bundled successfully', 'completed', stepsDiv);
+
+            // Step 2: Inject code (this now handles cleanup, registration, and injection)
+            this.updateProcessStep('Processing code injection (cleanup + registration + injection)...', 'processing', stepsDiv);
+            
+            const location = document.getElementById('injectionLocation').value;
+            const injectResponse = await fetch('/lucid/api/admin/pages/inject', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    siteId: this.siteId,
+                    pageId: this.selectedPageId,
+                    code: bundleResult.bundledCode,
+                    location: location,
+                    action: 'append',
+                    scriptName: scriptName
+                })
+            });
+
+            const injectResult = await injectResponse.json();
+            
+            if (injectResult.success) {
+                this.updateProcessStep('✅ Code processed and injected successfully!', 'completed', stepsDiv);
+                
+                // Add to injection history
+                const injection = {
+                    pageId: this.selectedPageId,
+                    pageName: this.selectedPageName,
+                    scriptName: scriptName,
+                    location: location,
+                    codeLength: bundleResult.bundledCode.length,
+                    injectedAt: new Date().toISOString(),
+                    ...injectResult.summary
+                };
+
+                this.injectionHistory.unshift(injection);
+                localStorage.setItem('injectionHistory', JSON.stringify(this.injectionHistory));
+                this.renderInjectionHistory();
+
+                // Show code preview
+                this.showCodePreview(bundleResult);
+                this.showStatus(`Code successfully injected into "${this.selectedPageName}"!`, 'success');
+            } else {
+                this.updateProcessStep(`❌ Code injection failed: ${injectResult.error}`, 'error', stepsDiv);
+                this.showStatus(`Code injection failed: ${injectResult.error}`, 'error');
+            }
+
+        } catch (error) {
+            console.error('Process and inject error:', error);
+            this.updateProcessStep(`❌ Process failed: ${error.message}`, 'error', stepsDiv);
+            this.showStatus(`Process failed: ${error.message}`, 'error');
+        }
+    }
+
+    updateProcessStep(message, status, container) {
+        const stepDiv = document.createElement('div');
+        stepDiv.className = `status-step ${status}`;
+        stepDiv.textContent = message;
+        container.appendChild(stepDiv);
+    }
+
+    showCodePreview(bundleResult) {
+        const previewDiv = document.getElementById('codePreview');
+        const codeDiv = document.getElementById('processedCode');
+        
+        if (previewDiv && codeDiv) {
+            codeDiv.textContent = bundleResult.bundledCode;
+            previewDiv.style.display = 'block';
+        }
+    }
+
+    bundleCodeLocally(code, options) {
+        // Simple client-side bundling
+        let bundledCode = code;
+
+        // Minify if requested
+        if (options.minify) {
+            bundledCode = bundledCode
+                .replace(/\/\*[\s\S]*?\*\//g, '') // Remove block comments
+                .replace(/\/\/.*$/gm, '') // Remove line comments
+                .replace(/\s+/g, ' ') // Collapse whitespace
+                .replace(/;\s*}/g, '}') // Clean up semicolons
+                .trim();
+        }
+
+        // Wrap in IIFE if requested
+        if (options.wrapInIIFE && !bundledCode.includes('<script')) {
+            bundledCode = `(function(){${bundledCode}})();`;
+        }
+
+        return {
+            success: true,
+            originalCode: code,
+            bundledCode: bundledCode,
+            metadata: {
+                originalSize: code.length,
+                bundledSize: bundledCode.length,
+                compressionRatio: ((code.length - bundledCode.length) / code.length * 100).toFixed(2)
+            }
+        };
+    }
+
+    async refreshPages() {
+        this.showStatus('Refreshing page list...', 'info');
+        window.location.reload();
+    }
+
+    showStatus(message, type = 'info') {
+        const statusDiv = document.getElementById('statusMessages');
+        const statusEl = document.createElement('div');
+        statusEl.className = `status-message status-${type}`;
+        statusEl.textContent = message;
+
+        statusDiv.appendChild(statusEl);
+
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            statusEl.remove();
+        }, 5000);
+    }
+
+
+
+    renderInjectionHistory() {
+        const historyList = document.getElementById('historyList');
+
+        if (this.injectionHistory.length === 0) {
+            historyList.innerHTML = '<p class="no-history">No injections yet. Select a page and add some code!</p>';
+            return;
+        }
+
+        historyList.innerHTML = this.injectionHistory.map(injection => `
+            <div class="history-item">
+                <div class="history-header">
+                    <h4>${injection.pageName} (${injection.location})</h4>
+                    <span class="history-date">${new Date(injection.injectedAt).toLocaleString()}</span>
+                </div>
+                <div class="history-details">
+                    <span class="detail">📝 Script: ${injection.scriptName}</span>
+                    <span class="detail">📏 Size: ${injection.codeLength} chars</span>
+                    <span class="detail">🎯 Action: ${injection.action}</span>
+                    ${injection.cleanedScripts > 0 ? `<span class="detail">🧹 Cleaned: ${injection.cleanedScripts} old scripts</span>` : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+}
+
+// Initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    new CodeInjectionManager();
+});
+</script>
+</body>
+</html>

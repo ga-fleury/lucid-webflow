@@ -1,0 +1,219 @@
+---
+// Test page for Lucid Framework Core
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucid Framework Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .test-module {
+            padding: 20px;
+            margin: 20px 0;
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+        }
+        .test-module h3 {
+            margin-top: 0;
+        }
+        .event-log {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+        }
+        .event-log .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .event-log .log-entry:last-child {
+            border-bottom: none;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Lucid Framework Test Page</h1>
+        
+        <div id="framework-status" class="status">
+            Checking framework status...
+        </div>
+
+        <div class="controls">
+            <button onclick="testEventBus()">Test Event Bus</button>
+            <button onclick="initModules()">Initialize Test Modules</button>
+            <button onclick="clearLog()">Clear Log</button>
+        </div>
+
+        <!-- Test modules with data-module attributes -->
+        <div data-module="test" class="test-module">
+            <h3>Test Module 1</h3>
+            <p>This element has data-module="test"</p>
+        </div>
+
+        <div data-module="banner" class="test-module">
+            <h3>Banner Module</h3>
+            <p>This element has data-module="banner"</p>
+        </div>
+
+        <div data-module="test banner" data-options='{"theme":"dark"}' class="test-module">
+            <h3>Multiple Modules</h3>
+            <p>This element has both test and banner modules with options</p>
+        </div>
+
+        <div class="event-log">
+            <h3>📋 Event Log</h3>
+            <div id="event-log-content"></div>
+        </div>
+    </div>
+
+    <!-- Load the Lucid Framework Core -->
+    <script src="/lucid/lucid-core.js" is:inline></script>
+    
+    <script>
+        const logContent = document.getElementById('event-log-content');
+        
+        function addLog(message, type = 'info') {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const timestamp = new Date().toLocaleTimeString();
+            entry.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+            logContent.appendChild(entry);
+            logContent.scrollTop = logContent.scrollHeight;
+        }
+
+        function clearLog() {
+            logContent.innerHTML = '';
+            addLog('Log cleared');
+        }
+
+        // Check if framework is loaded
+        function checkFramework() {
+            const statusEl = document.getElementById('framework-status');
+            
+            if (typeof window.Lucid !== 'undefined') {
+                statusEl.className = 'status success';
+                statusEl.textContent = '✅ Lucid Framework loaded successfully!';
+                addLog('Lucid Framework detected', 'success');
+                
+                // Check components
+                const components = [];
+                if (window.Lucid.modules) components.push('modules registry');
+                if (window.Lucid.bus) components.push('event bus');
+                if (window.Lucid.init) components.push('init function');
+                if (window.Lucid.initPageModules) components.push('module scanner');
+                
+                addLog(`Components available: ${components.join(', ')}`);
+                
+                // Subscribe to framework events
+                if (window.Lucid.bus) {
+                    window.Lucid.bus.subscribe('framework:ready', () => {
+                        addLog('Event received: framework:ready', 'success');
+                    });
+                    
+                    window.Lucid.bus.subscribe('test:event', (data) => {
+                        addLog(`Event received: test:event with data: ${JSON.stringify(data)}`, 'info');
+                    });
+                }
+            } else {
+                statusEl.className = 'status error';
+                statusEl.textContent = '❌ Lucid Framework not loaded';
+                addLog('Lucid Framework NOT detected', 'error');
+            }
+        }
+
+        function testEventBus() {
+            if (window.Lucid && window.Lucid.bus) {
+                addLog('Publishing test:event...');
+                window.Lucid.bus.publish('test:event', { 
+                    message: 'Hello from test!',
+                    timestamp: Date.now()
+                });
+            } else {
+                addLog('Event bus not available', 'error');
+            }
+        }
+
+        function initModules() {
+            if (window.Lucid && window.Lucid.initPageModules) {
+                addLog('Manually initializing modules...');
+                window.Lucid.initPageModules();
+            } else {
+                addLog('Module initialization not available', 'error');
+            }
+        }
+
+        // Check framework after a short delay
+        setTimeout(checkFramework, 100);
+        
+        // Log console messages
+        const originalLog = console.log;
+        const originalError = console.error;
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addLog(`[Console] ${args.join(' ')}`, 'info');
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            addLog(`[Console Error] ${args.join(' ')}`, 'error');
+        };
+    </script>
+</body>
+</html>

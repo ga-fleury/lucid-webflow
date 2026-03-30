@@ -1,0 +1,34 @@
+{
+  "$schema": "./lucid.schema.json",
+  "framework": {
+    "basePath": "/lucid",
+    "version": "2.0.0",
+    "debug": false,
+    "devPort": 4321
+  },
+  "storage": {
+    "provider": "r2",
+    "r2": {
+      "bucketName": "lucid-scripts",
+      "publicUrl": "https://your-r2-domain.com"
+    },
+    "vercelBlob": {
+      "token": "${VERCEL_BLOB_RW_TOKEN}",
+      "basePath": "lucid/scripts"
+    }
+  },
+  "domains": {
+    "production": ["example.com", "www.example.com"],
+    "staging": ["staging.example.webflow.io"],
+    "local": ["localhost", "127.0.0.1"]
+  },
+  "modules": {
+    "paths": ["./src/modules"],
+    "exclude": []
+  },
+  "collections": {
+    "testimonials": "testimonials",
+    "blogPosts": "blog-posts",
+    "blogCategories": "blog-article-categories"
+  }
+}

@@ -1,0 +1,68 @@
+.video_input {
+    background: transparent;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    z-index: 3;
+    outline: none;
+    box-shadow: none;
+
+    &::-webkit-slider-thumb {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        width: 20px;
+        height: 20px;
+        background: transparent;
+        border-radius: 50%;
+        outline: none;
+        box-shadow: none;
+        transition: background 0.05s ease;
+    }
+
+    &::-moz-range-thumb {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        width: 20px;
+        height: 20px;
+        background: transparent;
+        outline: none;
+        box-shadow: none;
+        border-radius: 50%;
+        transition: background 0.05s ease;
+    }
+
+    &::-ms-thumb {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        width: 20px;
+        height: 20px;
+        background: transparent;
+        outline: none;
+        box-shadow: none;
+        border-radius: 50%;
+        transition: background 0.05s ease;
+    }
+
+    &:focus {
+        outline: none;
+    }
+}
+
+.video_controls-bottom {
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: calc(var(--progress, 0%) * 1%);
+        height: 100%;
+        background: var(--text-colors--text-04);
+        pointer-events: none;
+        z-index: 1;
+        border-radius: 100vw;
+        // transition: width 0.1s linear;
+    }
+}

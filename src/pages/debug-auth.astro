@@ -1,0 +1,92 @@
+---
+// Debug Auth Status - Check authentication in page context
+const { user, isAuthenticated } = Astro.locals;
+const cookieHeader = Astro.request.headers.get('cookie');
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Auth Status</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #f5f5f5; }
+        .section { background: white; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; }
+        .error { background: #f8d7da; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Authentication Debug Status</h1>
+    
+    <div class={`section ${isAuthenticated ? 'success' : 'error'}`}>
+        <h2>Page-Level Authentication</h2>
+        <p><strong>Is Authenticated:</strong> {isAuthenticated ? 'YES' : 'NO'}</p>
+        {user && (
+            <div>
+                <p><strong>User Email:</strong> {user.userEmail}</p>
+                <p><strong>Session ID:</strong> {user.sessionId}</p>
+                <p><strong>Site ID:</strong> {user.siteId || 'None'}</p>
+            </div>
+        )}
+    </div>
+    
+    <div class="section">
+        <h2>Cookie Information</h2>
+        <p><strong>Has Cookie Header:</strong> {cookieHeader ? 'YES' : 'NO'}</p>
+        {cookieHeader && (
+            <div>
+                <p><strong>Cookie Length:</strong> {cookieHeader.length} chars</p>
+                <p><strong>Cookie Preview:</strong></p>
+                <pre>{cookieHeader.substring(0, 200)}...</pre>
+            </div>
+        )}
+    </div>
+    
+    <div class="section">
+        <h2>API Test</h2>
+        <button onclick="testAuth()">Test API Authentication</button>
+        <div id="apiResult"></div>
+    </div>
+    
+    <div class="section">
+        <h2>Actions</h2>
+        <a href="/lucid/admin/">Go to Admin Dashboard</a> |
+        <a href="/lucid/auth/">Go to Authentication</a> |
+        <a href="/lucid/">Go to Main Page</a>
+    </div>
+
+    <script>
+        async function testAuth() {
+            const resultDiv = document.getElementById('apiResult');
+            resultDiv.innerHTML = '<p>Testing...</p>';
+            
+            try {
+                const response = await fetch('/lucid/api/admin/test-auth', {
+                    credentials: 'include',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                const result = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <h3>API Test Result (Status: ${response.status})</h3>
+                    <pre>${JSON.stringify(result, null, 2)}</pre>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <h3>API Test Error</h3>
+                    <pre>Error: ${error.message}</pre>
+                `;
+            }
+        }
+        
+        // Auto-test on load
+        document.addEventListener('DOMContentLoaded', testAuth);
+    </script>
+</body>
+</html>

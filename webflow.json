@@ -1,0 +1,14 @@
+{
+  "cloud": {
+    "framework": "astro"
+  },
+  "environment": {
+    "variables": {
+      "NODE_ENV": "production",
+      "WEBFLOW_CLIENT_ID": "${WEBFLOW_CLIENT_ID}",
+      "WEBFLOW_CLIENT_SECRET": "${WEBFLOW_CLIENT_SECRET}",
+      "WEBFLOW_SITE_ID": "${WEBFLOW_SITE_ID}",
+      "WEBFLOW_API_TOKEN": "${WEBFLOW_API_TOKEN}"
+    }
+  }
+}

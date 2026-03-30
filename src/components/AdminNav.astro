@@ -1,0 +1,147 @@
+---
+import VersionBadge from './VersionBadge.astro';
+
+const currentPath = Astro.url.pathname;
+---
+
+<style>
+    .admin-nav {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        padding: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .admin-nav h2 {
+        font-size: 1.1rem;
+        margin-bottom: 1rem;
+        color: #333;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #667eea;
+    }
+
+    .nav-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 0.75rem;
+    }
+
+    .nav-link {
+        display: block;
+        padding: 0.75rem 1rem;
+        background: #f8f9fa;
+        border-radius: 8px;
+        text-decoration: none;
+        color: #333;
+        font-weight: 500;
+        transition: all 0.2s;
+        border: 2px solid transparent;
+    }
+
+    .nav-link:hover {
+        background: #e7f3ff;
+        border-color: #667eea;
+        transform: translateY(-2px);
+    }
+
+    .nav-link.active {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+
+    .nav-link-icon {
+        margin-right: 0.5rem;
+    }
+
+    .nav-section {
+        margin-bottom: 1rem;
+    }
+
+    .nav-section-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #666;
+        margin-bottom: 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .nav-section-links {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 0.75rem;
+    }
+</style>
+
+<VersionBadge />
+
+<nav class="admin-nav">
+    <h2>🎛️ Admin Navigation</h2>
+
+    <div class="nav-section">
+        <div class="nav-section-title">Main</div>
+        <div class="nav-section-links">
+            <a href="/lucid/admin/" class:list={["nav-link", { active: currentPath === "/lucid/admin/" || currentPath === "/lucid/admin" }]}>
+                <span class="nav-link-icon">🏠</span>Dashboard
+            </a>
+            <a href="/lucid/admin/module-analyzer" class:list={["nav-link", { active: currentPath.includes("/module-analyzer") }]}>
+                <span class="nav-link-icon">🧩</span>Module Analyzer
+            </a>
+            <a href="/lucid/admin/bundle-manager" class:list={["nav-link", { active: currentPath.includes("/bundle-manager") }]}>
+                <span class="nav-link-icon">🧱</span>Bundle Manager
+            </a>
+        </div>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-section-title">Content & Code</div>
+        <div class="nav-section-links">
+            <a href="/lucid/admin/code-injection" class:list={["nav-link", { active: currentPath.includes("/code-injection") }]}>
+                <span class="nav-link-icon">💉</span>Code Injection
+            </a>
+            <a href="/lucid/admin/create-json" class:list={["nav-link", { active: currentPath.includes("/create-json") }]}>
+                <span class="nav-link-icon">📄</span>Create JSON
+            </a>
+            <a href="/lucid/admin/search" class:list={["nav-link", { active: currentPath.includes("/search") }]}>
+                <span class="nav-link-icon">🔍</span>Search
+            </a>
+            <a href="/lucid/admin/flush-cache" class:list={["nav-link", { active: currentPath.includes("/flush-cache") }]}>
+                <span class="nav-link-icon">🗑️</span>Flush Cache
+            </a>
+        </div>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-section-title">R2 Storage</div>
+        <div class="nav-section-links">
+            <a href="/lucid/admin/storage-upload" class:list={["nav-link", { active: currentPath.includes("/storage-upload") }]}>
+                <span class="nav-link-icon">⬆️</span>Upload Files
+            </a>
+            <a href="/lucid/admin/storage-retrieve" class:list={["nav-link", { active: currentPath.includes("/storage-retrieve") }]}>
+                <span class="nav-link-icon">📦</span>View Files
+            </a>
+        </div>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-section-title">Monitoring</div>
+        <div class="nav-section-links">
+            <a href="/lucid/admin/status-monitor" class:list={["nav-link", { active: currentPath.includes("/status-monitor") }]}>
+                <span class="nav-link-icon">📊</span>Status Monitor
+            </a>
+            <a href="/lucid/admin/status-settings" class:list={["nav-link", { active: currentPath.includes("/status-settings") }]}>
+                <span class="nav-link-icon">⚙️</span>Monitor Settings
+            </a>
+        </div>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-section-title">Testing</div>
+        <div class="nav-section-links">
+            <a href="/lucid/admin/auth-test" class:list={["nav-link", { active: currentPath.includes("/auth-test") }]}>
+                <span class="nav-link-icon">🔐</span>Auth Test
+            </a>
+        </div>
+    </div>
+</nav>

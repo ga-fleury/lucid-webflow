@@ -1,0 +1,166 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://lucid-framework.dev/lucid.schema.json",
+  "title": "Lucid Framework Configuration",
+  "description": "Configuration schema for Lucid Framework - a Webflow bundling and code-injection framework",
+  "type": "object",
+  "required": ["framework", "storage", "domains"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema reference for IDE support"
+    },
+    "framework": {
+      "type": "object",
+      "description": "Core framework settings",
+      "required": ["basePath", "version"],
+      "properties": {
+        "basePath": {
+          "type": "string",
+          "description": "Base URL path for Lucid admin interface",
+          "default": "/lucid",
+          "pattern": "^/[a-zA-Z0-9-_/]*$"
+        },
+        "version": {
+          "type": "string",
+          "description": "Framework version",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "debug": {
+          "type": "boolean",
+          "description": "Enable debug mode for verbose logging",
+          "default": false
+        },
+        "devPort": {
+          "type": "integer",
+          "description": "Development server port",
+          "default": 4321,
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "description": "Bundle storage configuration",
+      "required": ["provider"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "description": "Active storage provider",
+          "enum": ["r2", "vercel-blob"]
+        },
+        "r2": {
+          "type": "object",
+          "description": "Cloudflare R2 storage configuration",
+          "properties": {
+            "bucketName": {
+              "type": "string",
+              "description": "R2 bucket name"
+            },
+            "publicUrl": {
+              "type": "string",
+              "description": "Public URL for the R2 bucket",
+              "format": "uri"
+            },
+            "endpoint": {
+              "type": "string",
+              "description": "Custom endpoint for R2-compatible storage",
+              "format": "uri"
+            }
+          },
+          "required": ["bucketName", "publicUrl"]
+        },
+        "vercelBlob": {
+          "type": "object",
+          "description": "Vercel Blob storage configuration",
+          "properties": {
+            "token": {
+              "type": "string",
+              "description": "Vercel Blob read-write token. Use ${VERCEL_BLOB_RW_TOKEN} for env var reference."
+            },
+            "basePath": {
+              "type": "string",
+              "description": "Base path within blob storage",
+              "default": "lucid/scripts"
+            }
+          },
+          "required": ["token", "basePath"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "provider": { "const": "r2" } }
+          },
+          "then": {
+            "required": ["r2"]
+          }
+        },
+        {
+          "if": {
+            "properties": { "provider": { "const": "vercel-blob" } }
+          },
+          "then": {
+            "required": ["vercelBlob"]
+          }
+        }
+      ]
+    },
+    "domains": {
+      "type": "object",
+      "description": "Domain configuration for environment detection",
+      "required": ["production"],
+      "properties": {
+        "production": {
+          "type": "array",
+          "description": "Production domain(s)",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "staging": {
+          "type": "array",
+          "description": "Staging/preview domain(s)",
+          "items": { "type": "string" }
+        },
+        "local": {
+          "type": "array",
+          "description": "Local development domains",
+          "items": { "type": "string" },
+          "default": ["localhost", "127.0.0.1"]
+        }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "description": "Module discovery and bundling configuration",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "description": "Paths to scan for modules (relative to project root)",
+          "items": { "type": "string" },
+          "default": ["./src/modules"]
+        },
+        "exclude": {
+          "type": "array",
+          "description": "Module names to exclude from bundling",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "collections": {
+      "type": "object",
+      "description": "CMS collection name mappings. Keys are aliases, values are Webflow collection slugs.",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "examples": [
+        {
+          "testimonials": "testimonials",
+          "blogPosts": "blog-posts",
+          "blogCategories": "blog-article-categories"
+        }
+      ]
+    }
+  }
+}

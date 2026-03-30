@@ -1,0 +1,420 @@
+---
+// Cache Flush Admin Page
+import AdminNav from '../../components/AdminNav.astro';
+
+// Server-side authentication check
+const { user, isAuthenticated } = Astro.locals;
+
+if (!isAuthenticated) {
+    return Astro.redirect('/lucid/auth');
+}
+
+// Get site configuration from environment
+const env = Astro.locals?.runtime?.env;
+const siteId = env?.WEBFLOW_SITE_ID;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cache Flush - Lucid Framework</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-header h1 {
+            font-size: 2rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            color: #666;
+        }
+
+        .main-content {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            padding: 2rem;
+        }
+
+        .flush-options {
+            display: grid;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .option-card {
+            padding: 1.5rem;
+            border: 2px solid #e7f3ff;
+            border-radius: 12px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .option-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+        }
+
+        .option-card h3 {
+            color: #667eea;
+            margin-bottom: 0.5rem;
+            font-size: 1.25rem;
+        }
+
+        .option-card p {
+            color: #666;
+            margin-bottom: 1rem;
+        }
+
+        .option-inputs {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            margin-top: 1rem;
+        }
+
+        .form-control {
+            flex: 1;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 87, 108, 0.3);
+        }
+
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e9ecef;
+        }
+
+        .result-section {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .result-section.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        .result-section.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        .result-section h4 {
+            margin-bottom: 1rem;
+        }
+
+        .result-details {
+            background: white;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-top: 0.5rem;
+        }
+
+        .result-details pre {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 4px;
+            overflow: auto;
+            max-height: 300px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .stat-card .label {
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+
+        .warning-box {
+            background: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <AdminNav />
+
+        <header class="page-header">
+            <h1>🗑️ Cache Flush Manager</h1>
+            <div class="user-info">
+                <span>👤 {user?.userEmail}</span>
+                <a href="/lucid/auth/logout" class="btn btn-secondary">Logout</a>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="warning-box">
+                ⚠️ <strong>Warning:</strong> Flushing cache will force all API requests to fetch fresh data from Webflow. This may impact performance temporarily.
+            </div>
+
+            <div class="flush-options">
+                <!-- Full Cache Flush -->
+                <div class="option-card">
+                    <h3>🔥 Full Cache Flush</h3>
+                    <p>Clear all cached data including CMS collections and rate limits. Use this for complete cache reset.</p>
+                    <button class="btn btn-danger" onclick="flushCache('full')">
+                        Flush All Cache
+                    </button>
+                </div>
+
+                <!-- Collection Specific Flush -->
+                <div class="option-card">
+                    <h3>📦 Collection Specific Flush</h3>
+                    <p>Clear cache for a specific CMS collection. Useful when you've updated content in a particular collection.</p>
+                    <div class="option-inputs">
+                        <select id="collectionSelect" class="form-control">
+                            <option value="">Select a collection...</option>
+                            <option value="biomarkers">Biomarkers</option>
+                            <option value="biomarker-categories">Biomarker Categories</option>
+                            <option value="panels">Panels</option>
+                            <option value="packages">Packages</option>
+                        </select>
+                        <button class="btn btn-primary" onclick="flushCache('collection')">
+                            Flush Collection
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Prefix Based Flush -->
+                <div class="option-card">
+                    <h3>🎯 Prefix Based Flush</h3>
+                    <p>Clear cache entries matching a specific prefix. Advanced option for targeted cache clearing.</p>
+                    <div class="option-inputs">
+                        <input
+                            type="text"
+                            id="prefixInput"
+                            class="form-control"
+                            placeholder="Enter prefix (e.g., cms:, ratelimit:)"
+                        />
+                        <button class="btn btn-primary" onclick="flushCache('prefix')">
+                            Flush Prefix
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultSection" class="result-section">
+                <h4 id="resultTitle">Result</h4>
+                <div id="resultContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script define:vars={{ siteId }}>
+        window.flushCache = async function(type) {
+            const resultSection = document.getElementById('resultSection');
+            const resultTitle = document.getElementById('resultTitle');
+            const resultContent = document.getElementById('resultContent');
+
+            // Build URL based on flush type
+            let url = '/lucid/api/admin/flush-cache';
+            let params = new URLSearchParams();
+
+            if (type === 'collection') {
+                const collection = document.getElementById('collectionSelect').value;
+                if (!collection) {
+                    alert('Please select a collection first');
+                    return;
+                }
+                params.append('collection', collection);
+            } else if (type === 'prefix') {
+                const prefix = document.getElementById('prefixInput').value.trim();
+                if (!prefix) {
+                    alert('Please enter a prefix');
+                    return;
+                }
+                params.append('prefix', prefix);
+            }
+
+            if (params.toString()) {
+                url += '?' + params.toString();
+            }
+
+            // Show loading state
+            resultSection.style.display = 'block';
+            resultSection.className = 'result-section';
+            resultTitle.innerHTML = '<span class="loading"></span> Flushing cache...';
+            resultContent.innerHTML = '';
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    resultSection.className = 'result-section success';
+                    resultTitle.textContent = '✅ Cache Flushed Successfully';
+
+                    // Build stats display
+                    let statsHtml = '<div class="stats">';
+                    statsHtml += `
+                        <div class="stat-card">
+                            <div class="value">${result.deletedKeys || 0}</div>
+                            <div class="label">Keys Deleted</div>
+                        </div>
+                    `;
+                    statsHtml += '</div>';
+
+                    // Build details
+                    let detailsHtml = `
+                        <div class="result-details">
+                            <p><strong>Message:</strong> ${result.message}</p>
+                            ${result.warning ? `<p style="color: #f5576c;"><strong>Warning:</strong> ${result.warning}</p>` : ''}
+                    `;
+
+                    if (result.keys && result.keys.length > 0) {
+                        detailsHtml += `
+                            <p style="margin-top: 1rem;"><strong>Deleted Keys:</strong></p>
+                            <pre>${JSON.stringify(result.keys, null, 2)}</pre>
+                        `;
+                    }
+
+                    detailsHtml += '</div>';
+
+                    resultContent.innerHTML = statsHtml + detailsHtml;
+                } else {
+                    resultSection.className = 'result-section error';
+                    resultTitle.textContent = '❌ Flush Failed';
+                    resultContent.innerHTML = `
+                        <div class="result-details">
+                            <p><strong>Error:</strong> ${result.error}</p>
+                            ${result.details ? `<p><strong>Details:</strong> ${result.details}</p>` : ''}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultSection.className = 'result-section error';
+                resultTitle.textContent = '❌ Request Failed';
+                resultContent.innerHTML = `
+                    <div class="result-details">
+                        <p><strong>Error:</strong> ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

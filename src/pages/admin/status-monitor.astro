@@ -1,0 +1,788 @@
+---
+// Status Monitor Dashboard Page
+import AdminNav from '../../components/AdminNav.astro';
+import { getSiteConfig, getSiteInfo } from '../../lib/webflow-helpers.js';
+
+// Server-side data loading
+const { user, isAuthenticated } = Astro.locals;
+
+if (!isAuthenticated) {
+    return Astro.redirect('/lucid/auth');
+}
+
+// Get site configuration from environment
+const env = Astro.locals?.runtime?.env;
+const siteConfig = getSiteConfig(env);
+
+// Try to get site ID from URL parameter first, then fall back to environment
+const urlParams = new URL(Astro.request.url).searchParams;
+const siteIdFromUrl = urlParams.get('site_id');
+const siteId = siteIdFromUrl || siteConfig.siteId;
+
+// Get site info
+let siteInfo = null;
+let errorMessage = null;
+
+try {
+    if (siteId) {
+        const accessToken = user?.accessToken;
+        siteInfo = await getSiteInfo(siteId, accessToken);
+    } else {
+        errorMessage = 'No site ID provided. Add ?site_id=YOUR_SITE_ID to the URL or configure WEBFLOW_SITE_ID in environment variables';
+    }
+} catch (error: any) {
+    console.error('Error loading site data:', error);
+    errorMessage = `Failed to load site data: ${error.message}`;
+}
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Status Monitor - Lucid Framework</title>
+        <link rel="stylesheet" href="/lucid/styles/code-injection.css" />
+        <style>
+            .monitor-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 1.5rem;
+                margin-bottom: 1.5rem;
+            }
+
+            @media (max-width: 1024px) {
+                .monitor-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+
+            .stat-card {
+                background: white;
+                border-radius: 12px;
+                padding: 1.5rem;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            }
+
+            .stat-card h3 {
+                margin: 0 0 1rem 0;
+                font-size: 1.1rem;
+                color: #333;
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+            }
+
+            .stat-value {
+                font-size: 2.5rem;
+                font-weight: 700;
+                color: #667eea;
+            }
+
+            .stat-label {
+                color: #666;
+                font-size: 0.9rem;
+            }
+
+            .stat-row {
+                display: flex;
+                gap: 2rem;
+                margin-top: 1rem;
+            }
+
+            .stat-item {
+                text-align: center;
+            }
+
+            .stat-item .value {
+                font-size: 1.5rem;
+                font-weight: 600;
+            }
+
+            .stat-item .label {
+                font-size: 0.8rem;
+                color: #666;
+            }
+
+            .stat-item.published .value { color: #28a745; }
+            .stat-item.draft .value { color: #ffc107; }
+            .stat-item.archived .value { color: #dc3545; }
+            .stat-item.regression .value { color: #dc3545; }
+
+            .collection-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 1rem;
+            }
+
+            .collection-table th,
+            .collection-table td {
+                padding: 0.75rem 1rem;
+                text-align: left;
+                border-bottom: 1px solid #e0e0e0;
+            }
+
+            .collection-table th {
+                background: #f8f9fa;
+                font-weight: 600;
+                color: #333;
+            }
+
+            .collection-table tr:hover {
+                background: #f8f9fa;
+            }
+
+            .status-badge {
+                display: inline-block;
+                padding: 0.25rem 0.5rem;
+                border-radius: 4px;
+                font-size: 0.8rem;
+                font-weight: 500;
+            }
+
+            .status-badge.published { background: #d4edda; color: #155724; }
+            .status-badge.draft { background: #fff3cd; color: #856404; }
+            .status-badge.archived { background: #f8d7da; color: #721c24; }
+            .status-badge.regression { background: #f8d7da; color: #721c24; }
+            .status-badge.improvement { background: #d4edda; color: #155724; }
+            .status-badge.new { background: #cce5ff; color: #004085; }
+
+            .timeline {
+                margin-top: 1rem;
+            }
+
+            .timeline-item {
+                display: flex;
+                gap: 1rem;
+                padding: 1rem;
+                border-left: 3px solid #e0e0e0;
+                margin-left: 0.5rem;
+                position: relative;
+            }
+
+            .timeline-item.regression {
+                border-left-color: #dc3545;
+            }
+
+            .timeline-item.improvement {
+                border-left-color: #28a745;
+            }
+
+            .timeline-item.new {
+                border-left-color: #007bff;
+            }
+
+            .timeline-item::before {
+                content: '';
+                position: absolute;
+                left: -7px;
+                top: 1.25rem;
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                background: #e0e0e0;
+            }
+
+            .timeline-item.regression::before { background: #dc3545; }
+            .timeline-item.improvement::before { background: #28a745; }
+            .timeline-item.new::before { background: #007bff; }
+
+            .timeline-content {
+                flex: 1;
+            }
+
+            .timeline-title {
+                font-weight: 600;
+                color: #333;
+            }
+
+            .timeline-meta {
+                font-size: 0.85rem;
+                color: #666;
+                margin-top: 0.25rem;
+            }
+
+            .timeline-time {
+                font-size: 0.8rem;
+                color: #999;
+                white-space: nowrap;
+            }
+
+            .action-buttons {
+                display: flex;
+                gap: 1rem;
+                margin-bottom: 1.5rem;
+            }
+
+            .btn-danger {
+                background: #dc3545;
+                color: white;
+            }
+
+            .btn-danger:hover {
+                background: #c82333;
+            }
+
+            .loading {
+                text-align: center;
+                padding: 2rem;
+                color: #666;
+            }
+
+            .loading-spinner {
+                display: inline-block;
+                width: 20px;
+                height: 20px;
+                border: 2px solid #f3f3f3;
+                border-top: 2px solid #667eea;
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+                margin-right: 0.5rem;
+            }
+
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+
+            .empty-state {
+                text-align: center;
+                padding: 3rem;
+                color: #666;
+            }
+
+            .empty-state p {
+                margin-bottom: 1rem;
+            }
+
+            .pagination {
+                display: flex;
+                justify-content: center;
+                gap: 0.5rem;
+                margin-top: 1rem;
+            }
+
+            .pagination button {
+                padding: 0.5rem 1rem;
+                border: 1px solid #e0e0e0;
+                background: white;
+                border-radius: 4px;
+                cursor: pointer;
+            }
+
+            .pagination button:hover:not(:disabled) {
+                background: #f8f9fa;
+            }
+
+            .pagination button:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+
+            .pagination button.active {
+                background: #667eea;
+                color: white;
+                border-color: #667eea;
+            }
+
+            .filter-bar {
+                display: flex;
+                gap: 1rem;
+                margin-bottom: 1rem;
+                flex-wrap: wrap;
+            }
+
+            .filter-bar select {
+                padding: 0.5rem 1rem;
+                border: 1px solid #e0e0e0;
+                border-radius: 6px;
+                background: white;
+            }
+
+            .check-result {
+                padding: 1rem;
+                border-radius: 8px;
+                margin-top: 1rem;
+            }
+
+            .check-result.success {
+                background: #d4edda;
+                color: #155724;
+            }
+
+            .check-result.warning {
+                background: #fff3cd;
+                color: #856404;
+            }
+
+            .check-result.error {
+                background: #f8d7da;
+                color: #721c24;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <AdminNav />
+
+            <header class="page-header">
+                <h1>Status Monitor</h1>
+                <div class="user-info">
+                    <span>{user?.userEmail}</span>
+                    <a href="/lucid/auth/logout" class="btn btn-secondary">Logout</a>
+                </div>
+            </header>
+
+            <div class="main-content">
+                {errorMessage ? (
+                    <div class="stat-card">
+                        <div class="empty-state">
+                            <p>{errorMessage}</p>
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        <!-- Action Buttons -->
+                        <div class="action-buttons">
+                            <button id="runCheck" class="btn btn-primary">
+                                Run Check Now
+                            </button>
+                            <button id="resetAllBaselines" class="btn btn-secondary">
+                                Reset All Baselines
+                            </button>
+                            <a href="/lucid/admin/status-settings" class="btn btn-secondary">
+                                Settings
+                            </a>
+                        </div>
+
+                        <!-- Check Result -->
+                        <div id="checkResult" class="check-result" style="display: none;"></div>
+
+                        <!-- Stats Grid -->
+                        <div class="monitor-grid">
+                            <!-- Overview Stats -->
+                            <div class="stat-card">
+                                <h3>Overview</h3>
+                                <div id="overviewStats" class="loading">
+                                    <span class="loading-spinner"></span> Loading...
+                                </div>
+                            </div>
+
+                            <!-- Recent Activity -->
+                            <div class="stat-card">
+                                <h3>Recent Activity</h3>
+                                <div id="recentStats" class="loading">
+                                    <span class="loading-spinner"></span> Loading...
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Collection Table -->
+                        <div class="stat-card">
+                            <h3>Monitored Collections</h3>
+                            <div id="collectionTable" class="loading">
+                                <span class="loading-spinner"></span> Loading collections...
+                            </div>
+                        </div>
+
+                        <!-- Change Timeline -->
+                        <div class="stat-card">
+                            <h3>Change Timeline</h3>
+
+                            <div class="filter-bar">
+                                <select id="filterCollection">
+                                    <option value="">All Collections</option>
+                                </select>
+                                <select id="filterType">
+                                    <option value="">All Changes</option>
+                                    <option value="regression">Regressions Only</option>
+                                    <option value="improvement">Improvements Only</option>
+                                    <option value="new">New Items Only</option>
+                                </select>
+                            </div>
+
+                            <div id="timeline" class="timeline loading">
+                                <span class="loading-spinner"></span> Loading timeline...
+                            </div>
+
+                            <div id="pagination" class="pagination" style="display: none;"></div>
+                        </div>
+                    </>
+                )}
+            </div>
+        </div>
+
+        <script define:vars={{ siteId }}>
+            // State
+            let currentPage = 1;
+            const pageSize = 20;
+            let totalPages = 1;
+
+            // DOM Elements
+            const runCheckBtn = document.getElementById('runCheck');
+            const resetBaselinesBtn = document.getElementById('resetAllBaselines');
+            const checkResult = document.getElementById('checkResult');
+            const overviewStats = document.getElementById('overviewStats');
+            const recentStats = document.getElementById('recentStats');
+            const collectionTable = document.getElementById('collectionTable');
+            const timeline = document.getElementById('timeline');
+            const pagination = document.getElementById('pagination');
+            const filterCollection = document.getElementById('filterCollection');
+            const filterType = document.getElementById('filterType');
+
+            // Format relative time
+            function formatRelativeTime(dateString) {
+                const date = new Date(dateString);
+                const now = new Date();
+                const diffMs = now - date;
+                const diffMins = Math.floor(diffMs / 60000);
+                const diffHours = Math.floor(diffMs / 3600000);
+                const diffDays = Math.floor(diffMs / 86400000);
+
+                if (diffMins < 1) return 'Just now';
+                if (diffMins < 60) return `${diffMins}m ago`;
+                if (diffHours < 24) return `${diffHours}h ago`;
+                if (diffDays < 7) return `${diffDays}d ago`;
+                return date.toLocaleDateString();
+            }
+
+            // Load check status
+            async function loadCheckStatus() {
+                try {
+                    const response = await fetch('/lucid/api/admin/status/check');
+                    const data = await response.json();
+
+                    if (data.success) {
+                        overviewStats.innerHTML = `
+                            <div class="stat-row">
+                                <div class="stat-item">
+                                    <div class="value">${data.monitoredCollections}</div>
+                                    <div class="label">Monitored</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="value">${data.baselineCollections}</div>
+                                    <div class="label">Baselined</div>
+                                </div>
+                            </div>
+                            <p style="margin-top: 1rem; font-size: 0.85rem; color: #666;">
+                                Last config update: ${data.lastConfigUpdate ? formatRelativeTime(data.lastConfigUpdate) : 'Never'}
+                            </p>
+                        `;
+                    } else {
+                        overviewStats.innerHTML = `<p style="color: #dc3545;">Error: ${data.error}</p>`;
+                    }
+                } catch (error) {
+                    overviewStats.innerHTML = `<p style="color: #dc3545;">Error loading status</p>`;
+                }
+            }
+
+            // Load history and stats
+            async function loadHistory() {
+                try {
+                    const collectionId = filterCollection.value;
+                    const changeType = filterType.value;
+
+                    let url = `/lucid/api/admin/status/history?page=${currentPage}&pageSize=${pageSize}`;
+                    if (collectionId) url += `&collectionId=${collectionId}`;
+                    if (changeType) url += `&changeType=${changeType}`;
+
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (data.success) {
+                        // Update recent stats
+                        recentStats.innerHTML = `
+                            <div class="stat-row">
+                                <div class="stat-item regression">
+                                    <div class="value">${data.stats.regressions}</div>
+                                    <div class="label">Regressions</div>
+                                </div>
+                                <div class="stat-item improvement">
+                                    <div class="value">${data.stats.improvements}</div>
+                                    <div class="label">Improvements</div>
+                                </div>
+                                <div class="stat-item">
+                                    <div class="value">${data.stats.newItems}</div>
+                                    <div class="label">New Items</div>
+                                </div>
+                            </div>
+                            <p style="margin-top: 1rem; font-size: 0.85rem; color: #666;">
+                                Last checked: ${data.stats.lastChecked ? formatRelativeTime(data.stats.lastChecked) : 'Never'}
+                            </p>
+                        `;
+
+                        // Populate collection filter
+                        if (data.collections && filterCollection.options.length <= 1) {
+                            data.collections.forEach(col => {
+                                const option = document.createElement('option');
+                                option.value = col.id;
+                                option.textContent = col.name;
+                                filterCollection.appendChild(option);
+                            });
+                        }
+
+                        // Render timeline
+                        if (data.changes.length === 0) {
+                            timeline.innerHTML = `
+                                <div class="empty-state">
+                                    <p>No changes recorded yet.</p>
+                                    <p>Run a status check to start monitoring.</p>
+                                </div>
+                            `;
+                            pagination.style.display = 'none';
+                        } else {
+                            timeline.innerHTML = data.changes.map(change => `
+                                <div class="timeline-item ${change.changeType}">
+                                    <div class="timeline-content">
+                                        <div class="timeline-title">
+                                            ${change.itemName}
+                                            <span class="status-badge ${change.changeType}">${change.changeType}</span>
+                                        </div>
+                                        <div class="timeline-meta">
+                                            ${change.collectionName} &bull;
+                                            <span class="status-badge ${change.previousStatus}">${change.previousStatus}</span>
+                                            →
+                                            <span class="status-badge ${change.currentStatus}">${change.currentStatus}</span>
+                                        </div>
+                                    </div>
+                                    <div class="timeline-time">${formatRelativeTime(change.timestamp)}</div>
+                                </div>
+                            `).join('');
+
+                            // Update pagination
+                            totalPages = data.pagination.totalPages;
+                            renderPagination();
+                        }
+                    } else {
+                        timeline.innerHTML = `<p style="color: #dc3545;">Error: ${data.error}</p>`;
+                    }
+                } catch (error) {
+                    timeline.innerHTML = `<p style="color: #dc3545;">Error loading timeline</p>`;
+                }
+            }
+
+            // Load baseline data for collection table
+            async function loadBaseline() {
+                try {
+                    const response = await fetch('/lucid/api/admin/status/baseline');
+                    const data = await response.json();
+
+                    if (data.success && data.baseline?.collections?.length > 0) {
+                        const rows = data.baseline.collections.map(col => {
+                            const published = col.items.filter(i => i.status === 'published').length;
+                            const draft = col.items.filter(i => i.status === 'draft').length;
+                            const archived = col.items.filter(i => i.status === 'archived').length;
+
+                            return `
+                                <tr>
+                                    <td><strong>${col.collectionName}</strong><br><small>/${col.collectionSlug}</small></td>
+                                    <td><span class="status-badge published">${published}</span></td>
+                                    <td><span class="status-badge draft">${draft}</span></td>
+                                    <td><span class="status-badge archived">${archived}</span></td>
+                                    <td>${formatRelativeTime(col.snapshotDate)}</td>
+                                    <td>
+                                        <button class="btn btn-secondary btn-sm" onclick="resetBaseline('${col.collectionId}')">
+                                            Reset
+                                        </button>
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('');
+
+                        collectionTable.innerHTML = `
+                            <table class="collection-table">
+                                <thead>
+                                    <tr>
+                                        <th>Collection</th>
+                                        <th>Published</th>
+                                        <th>Draft</th>
+                                        <th>Archived</th>
+                                        <th>Baseline Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        `;
+                    } else {
+                        collectionTable.innerHTML = `
+                            <div class="empty-state">
+                                <p>No collections baselined yet.</p>
+                                <p>Configure collections in Settings, then run a check or reset baselines.</p>
+                            </div>
+                        `;
+                    }
+                } catch (error) {
+                    collectionTable.innerHTML = `<p style="color: #dc3545;">Error loading collections</p>`;
+                }
+            }
+
+            // Render pagination
+            function renderPagination() {
+                if (totalPages <= 1) {
+                    pagination.style.display = 'none';
+                    return;
+                }
+
+                pagination.style.display = 'flex';
+                let html = '';
+
+                html += `<button ${currentPage === 1 ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})">Previous</button>`;
+
+                for (let i = 1; i <= totalPages; i++) {
+                    if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+                        html += `<button class="${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+                    } else if (i === currentPage - 3 || i === currentPage + 3) {
+                        html += `<span>...</span>`;
+                    }
+                }
+
+                html += `<button ${currentPage === totalPages ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})">Next</button>`;
+
+                pagination.innerHTML = html;
+            }
+
+            // Go to page
+            window.goToPage = function(page) {
+                currentPage = page;
+                loadHistory();
+            };
+
+            // Reset baseline for a collection
+            window.resetBaseline = async function(collectionId) {
+                if (!confirm('Reset baseline for this collection? This will snapshot the current state as the new baseline.')) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/lucid/api/admin/status/baseline', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ collectionIds: [collectionId] }),
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showResult('Baseline reset successfully!', 'success');
+                        loadBaseline();
+                    } else {
+                        showResult('Error: ' + data.error, 'error');
+                    }
+                } catch (error) {
+                    showResult('Error resetting baseline', 'error');
+                }
+            };
+
+            // Run status check
+            async function runCheck() {
+                runCheckBtn.disabled = true;
+                runCheckBtn.textContent = 'Running...';
+
+                try {
+                    const response = await fetch('/lucid/api/admin/status/check', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({}),
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        let message = `Checked ${data.checked} collection(s). `;
+                        message += `Found ${data.totalChanges} change(s), ${data.regressions} regression(s). `;
+                        if (data.slackAlertSent) {
+                            message += 'Slack alert sent.';
+                        }
+                        message += ` (${data.duration})`;
+
+                        showResult(message, data.regressions > 0 ? 'warning' : 'success');
+
+                        // Reload data
+                        loadCheckStatus();
+                        loadBaseline();
+                        loadHistory();
+                    } else {
+                        showResult('Error: ' + data.error, 'error');
+                    }
+                } catch (error) {
+                    showResult('Error running check: ' + error.message, 'error');
+                } finally {
+                    runCheckBtn.disabled = false;
+                    runCheckBtn.textContent = 'Run Check Now';
+                }
+            }
+
+            // Reset all baselines
+            async function resetAllBaselines() {
+                if (!confirm('Reset baselines for ALL monitored collections? This will snapshot the current state as the new baseline.')) {
+                    return;
+                }
+
+                resetBaselinesBtn.disabled = true;
+                resetBaselinesBtn.textContent = 'Resetting...';
+
+                try {
+                    const response = await fetch('/lucid/api/admin/status/baseline', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({}), // Empty = use all monitored collections
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showResult(data.message, 'success');
+                        loadBaseline();
+                    } else {
+                        showResult('Error: ' + data.error, 'error');
+                    }
+                } catch (error) {
+                    showResult('Error resetting baselines', 'error');
+                } finally {
+                    resetBaselinesBtn.disabled = false;
+                    resetBaselinesBtn.textContent = 'Reset All Baselines';
+                }
+            }
+
+            // Show result message
+            function showResult(message, type) {
+                checkResult.textContent = message;
+                checkResult.className = `check-result ${type}`;
+                checkResult.style.display = 'block';
+
+                setTimeout(() => {
+                    checkResult.style.display = 'none';
+                }, 10000);
+            }
+
+            // Event listeners
+            if (runCheckBtn) {
+                runCheckBtn.addEventListener('click', runCheck);
+            }
+
+            if (resetBaselinesBtn) {
+                resetBaselinesBtn.addEventListener('click', resetAllBaselines);
+            }
+
+            if (filterCollection) {
+                filterCollection.addEventListener('change', () => {
+                    currentPage = 1;
+                    loadHistory();
+                });
+            }
+
+            if (filterType) {
+                filterType.addEventListener('change', () => {
+                    currentPage = 1;
+                    loadHistory();
+                });
+            }
+
+            // Initial load
+            loadCheckStatus();
+            loadBaseline();
+            loadHistory();
+        </script>
+    </body>
+</html>

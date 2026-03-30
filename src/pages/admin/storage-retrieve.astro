@@ -1,0 +1,503 @@
+---
+import AdminNav from '../../components/AdminNav.astro';
+
+// Get authentication data from middleware
+const { user, isAuthenticated } = Astro.locals;
+
+// Redirect if not authenticated
+if (!isAuthenticated || !user) {
+    return Astro.redirect('/lucid/auth');
+}
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>R2 Storage Retrieval - Lucid Framework</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 2rem;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 0.5rem;
+            font-size: 2rem;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+        }
+
+        .user-info {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+            font-weight: 500;
+        }
+
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .hint {
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .result.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            display: block;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            display: block;
+        }
+
+        .result h3 {
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+        }
+
+        .file-info {
+            background: white;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-top: 1rem;
+        }
+
+        .file-info p {
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        .file-info strong {
+            color: #333;
+        }
+
+        .preview {
+            margin-top: 1rem;
+            max-width: 100%;
+        }
+
+        .preview img,
+        .preview video {
+            max-width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .download-link {
+            display: inline-block;
+            margin-top: 1rem;
+            padding: 0.5rem 1rem;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .download-link:hover {
+            background: #5568d3;
+        }
+
+        .loading {
+            display: none;
+            margin-top: 1rem;
+            text-align: center;
+            color: #667eea;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 1rem auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 2rem;
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .file-list {
+            margin-top: 2rem;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 1.5rem;
+        }
+
+        .file-list h3 {
+            margin-bottom: 1rem;
+            color: #333;
+        }
+
+        .file-item {
+            background: white;
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .file-item:hover {
+            border-color: #667eea;
+            transform: translateX(4px);
+        }
+
+        .file-item .key {
+            font-weight: 500;
+            color: #667eea;
+            margin-bottom: 0.25rem;
+        }
+
+        .file-item .meta {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <AdminNav />
+
+        <h1>R2 Storage Retrieval</h1>
+        <p class="subtitle">Retrieve files from your selected R2 bucket</p>
+
+        <div class="user-info">
+            Authenticated as: <strong>{user.userEmail}</strong>
+        </div>
+
+        <div class="form-group">
+            <label for="bucketSelect">R2 Bucket</label>
+            <select id="bucketSelect" name="bucket">
+                <option value="TESTIMONIAL_VIDEOS">TESTIMONIAL_VIDEOS</option>
+                <option value="VIDEO">VIDEO</option>
+            </select>
+            <p class="hint">Used for list and retrieve actions.</p>
+        </div>
+
+        <div style="margin-bottom: 2rem;">
+            <button type="button" id="listBtn" style="background: #28a745;">List All Files in Bucket</button>
+        </div>
+
+        <form id="retrieveForm">
+            <div class="form-group">
+                <label for="objectKey">Object Key</label>
+                <input
+                    type="text"
+                    id="objectKey"
+                    name="objectKey"
+                    placeholder="e.g., videos/testimonial-01.mp4"
+                    required
+                />
+                <p class="hint">Enter the full path/key of the file you want to retrieve</p>
+            </div>
+
+            <button type="submit" id="submitBtn">Retrieve File</button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Retrieving file...</p>
+        </div>
+
+        <div class="result" id="result"></div>
+
+        <div class="file-list" id="fileList" style="display: none;"></div>
+
+        <a href="/lucid/" class="back-link">← Back to Admin</a>
+    </div>
+
+    <script>
+        const form = document.getElementById('retrieveForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const listBtn = document.getElementById('listBtn');
+        const loading = document.getElementById('loading');
+        const result = document.getElementById('result');
+        const fileList = document.getElementById('fileList');
+        const objectKeyInput = document.getElementById('objectKey');
+        const bucketSelect = document.getElementById('bucketSelect');
+
+        // List all files in bucket
+        listBtn.addEventListener('click', async () => {
+            loading.classList.add('active');
+            result.style.display = 'none';
+            fileList.style.display = 'none';
+            listBtn.disabled = true;
+
+            try {
+                const response = await fetch(`/lucid/api/admin/storage/list?bucket=${encodeURIComponent(bucketSelect.value)}`);
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ error: 'Failed to list files' }));
+                    throw new Error(errorData.error || `HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                if (data.objects && data.objects.length > 0) {
+                    showFileList(data.objects, data.bucket || bucketSelect.value);
+                } else {
+                    fileList.innerHTML = '<div class="empty-message">No files found in bucket</div>';
+                    fileList.style.display = 'block';
+                }
+
+            } catch (error) {
+                console.error('List error:', error);
+                showError(error.message || 'Failed to list files');
+            } finally {
+                loading.classList.remove('active');
+                listBtn.disabled = false;
+            }
+        });
+
+        // Retrieve file form submission
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const objectKey = objectKeyInput.value.trim();
+            if (!objectKey) {
+                showError('Please enter an object key');
+                return;
+            }
+
+            // Show loading state
+            loading.classList.add('active');
+            result.style.display = 'none';
+            fileList.style.display = 'none';
+            submitBtn.disabled = true;
+
+            try {
+                // Call the retrieval API endpoint
+                const response = await fetch(`/lucid/api/admin/storage/retrieve?bucket=${encodeURIComponent(bucketSelect.value)}&key=${encodeURIComponent(objectKey)}`);
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ error: 'Failed to retrieve file' }));
+                    throw new Error(errorData.error || `HTTP ${response.status}`);
+                }
+
+                // Get the blob and metadata
+                const blob = await response.blob();
+                const contentType = response.headers.get('Content-Type') || 'application/octet-stream';
+                const contentLength = response.headers.get('Content-Length') || blob.size;
+                const fileName = objectKey.split('/').pop();
+
+                // Create object URL for preview/download
+                const objectUrl = URL.createObjectURL(blob);
+
+                // Show success with file info
+                showSuccess(objectKey, contentType, contentLength, objectUrl, fileName, bucketSelect.value);
+
+            } catch (error) {
+                console.error('Retrieval error:', error);
+                showError(error.message || 'Failed to retrieve file');
+            } finally {
+                loading.classList.remove('active');
+                submitBtn.disabled = false;
+            }
+        });
+
+        function showSuccess(key, contentType, size, url, fileName, bucket) {
+            const sizeKB = (size / 1024).toFixed(2);
+            const sizeMB = (size / 1024 / 1024).toFixed(2);
+            const displaySize = size > 1024 * 1024 ? `${sizeMB} MB` : `${sizeKB} KB`;
+
+            let previewHTML = '';
+
+            // Generate preview based on content type
+            if (contentType.startsWith('image/')) {
+                previewHTML = `
+                    <div class="preview">
+                        <img src="${url}" alt="${fileName}" />
+                    </div>
+                `;
+            } else if (contentType.startsWith('video/')) {
+                previewHTML = `
+                    <div class="preview">
+                        <video controls>
+                            <source src="${url}" type="${contentType}">
+                            Your browser does not support the video tag.
+                        </video>
+                    </div>
+                `;
+            }
+
+            result.className = 'result success';
+            result.innerHTML = `
+                <h3>✓ File Retrieved Successfully</h3>
+                <div class="file-info">
+                    <p><strong>Key:</strong> ${escapeHtml(key)}</p>
+                    <p><strong>Bucket:</strong> ${escapeHtml(bucket)}</p>
+                    <p><strong>Type:</strong> ${escapeHtml(contentType)}</p>
+                    <p><strong>Size:</strong> ${displaySize}</p>
+                </div>
+                ${previewHTML}
+                <a href="${url}" download="${escapeHtml(fileName)}" class="download-link">Download File</a>
+            `;
+        }
+
+        function showError(message) {
+            result.className = 'result error';
+            result.innerHTML = `
+                <h3>✗ Retrieval Failed</h3>
+                <p>${escapeHtml(message)}</p>
+            `;
+        }
+
+        function showFileList(objects, bucket) {
+            const totalSize = objects.reduce((sum, obj) => sum + obj.size, 0);
+            const totalMB = (totalSize / 1024 / 1024).toFixed(2);
+
+            let html = `
+                <h3>${escapeHtml(bucket)} (${objects.length} files, ${totalMB} MB total)</h3>
+            `;
+
+            objects.forEach(obj => {
+                const sizeKB = (obj.size / 1024).toFixed(2);
+                const sizeMB = (obj.size / 1024 / 1024).toFixed(2);
+                const displaySize = obj.size > 1024 * 1024 ? `${sizeMB} MB` : `${sizeKB} KB`;
+                const uploadDate = new Date(obj.uploaded).toLocaleString();
+
+                html += `
+                    <div class="file-item" onclick="loadFile('${escapeHtml(obj.key)}')">
+                        <div class="key">${escapeHtml(obj.key)}</div>
+                        <div class="meta">${displaySize} • Uploaded: ${uploadDate}</div>
+                    </div>
+                `;
+            });
+
+            fileList.innerHTML = html;
+            fileList.style.display = 'block';
+        }
+
+        function loadFile(key) {
+            objectKeyInput.value = key;
+            fileList.style.display = 'none';
+            form.dispatchEvent(new Event('submit'));
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

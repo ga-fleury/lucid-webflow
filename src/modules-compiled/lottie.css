@@ -1,0 +1,18 @@
+.UIBG path,
+.UIBG1 path,
+.UIBG2 path,
+.UIBG3 path,
+.UIBG4 path {
+  fill: rgba(55, 24, 6, 0.45);
+}
+
+.UIBG2 path {
+  fill: rgba(74, 30, 5, 0.71);
+}
+
+.hiw_container svg > g > g:nth-child(2) > g:nth-child(1) > g > path:nth-child(1),
+.hiw_container svg > g > g:nth-child(7) > g:nth-child(1) > g > path:nth-child(1),
+.hiw_container svg > g > g:nth-child(4) > g:nth-child(1) > g > path:nth-child(1),
+.hiw_container svg > g > g:nth-child(3) > g:nth-child(1) > g > path:nth-child(1) {
+  fill: rgba(21, 9, 3, 0.66);
+}

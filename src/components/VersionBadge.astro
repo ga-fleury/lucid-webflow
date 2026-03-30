@@ -1,0 +1,52 @@
+---
+import pkg from '../../package.json';
+
+const providedVersion = Astro.props?.version;
+const env = import.meta.env || {};
+const envVersion = env.PUBLIC_APP_VERSION
+    || env.WEBFLOW_DEPLOYMENT_ID
+    || env.CF_PAGES_COMMIT_SHA
+    || env.COMMIT_HASH;
+
+const version = providedVersion || envVersion || pkg.version || 'dev';
+const label = `Deployment version ${version}`;
+---
+
+<div class="lucid-version-pill" aria-label={label} title={label}>
+    <span>Version {version}</span>
+</div>
+
+<style>
+    .lucid-version-pill {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        background: rgba(17, 24, 39, 0.88);
+        color: #f9fafb;
+        padding: 0.45rem 0.95rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        z-index: 1000;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        box-shadow: 0 12px 24px rgba(15, 23, 42, 0.25);
+    }
+
+    .lucid-version-pill::before {
+        content: "⬤";
+        font-size: 0.6rem;
+        color: #34d399;
+    }
+
+    @media (max-width: 640px) {
+        .lucid-version-pill {
+            top: 0.75rem;
+            right: 0.75rem;
+            padding: 0.35rem 0.75rem;
+            font-size: 0.75rem;
+        }
+    }
+</style>

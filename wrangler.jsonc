@@ -1,0 +1,40 @@
+{
+  "kv_namespaces": [
+    {
+      "binding": "SESSION_STORE",
+      "id": "lucid-sessions"
+    },
+    {
+      "binding": "CMS_CACHE",
+      "id": "lucid-cms-cache"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "WEBFLOW_SCRIPTS",
+      "bucket_name": "lucid-scripts"
+    },
+    {
+      "binding": "TESTIMONIAL_VIDEOS",
+      "bucket_name": "testimonial-videos"
+    },
+    {
+      "binding": "VIDEO",
+      "bucket_name": "lucid-videos"
+    }
+  ],
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "astro",
+  "main": "./dist/_worker.js/index.js",
+  "compatibility_date": "2025-04-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

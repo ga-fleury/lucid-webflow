@@ -1,0 +1,3 @@
+.stories_wrapper {
+  mask-image: linear-gradient(to right, transparent, black var(--s10), black calc(100% - var(--s10)), transparent);
+}

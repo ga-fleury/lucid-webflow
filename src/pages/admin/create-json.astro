@@ -1,0 +1,1106 @@
+---
+import AdminNav from '../../components/AdminNav.astro';
+import { WebflowClient } from 'webflow-api';
+
+// Get authentication data from middleware (same pattern as index.astro)
+const { user, isAuthenticated } = Astro.locals;
+
+// Redirect if not authenticated
+if (!isAuthenticated) {
+    return Astro.redirect('/lucid/auth');
+}
+
+// Get environment variables from locals
+const env = Astro.locals?.runtime?.env;
+
+let searchIndex = [];
+let isFromCache = false;
+let error = null;
+let siteId = null;
+let canCrawl = false;
+
+// Check for required data but don't process automatically
+if (!env) {
+    error = 'Runtime environment not available';
+} else if (!user?.accessToken) {
+    error = `No access token available. User object: ${JSON.stringify(user, null, 2)}`;
+} else {
+    // Get site ID from query params or environment
+    siteId = Astro.url.searchParams.get('site_id') || env.WEBFLOW_SITE_ID;
+    
+    if (!siteId) {
+        error = 'Site ID required - add ?site_id=YOUR_SITE_ID to the URL or set WEBFLOW_SITE_ID environment variable';
+    } else {
+        // Set flag that crawling is possible
+        canCrawl = true;
+        
+        // Server-side crawling is now handled by the API
+        // Page loads in ready state and uses JavaScript to trigger crawling
+    }
+}
+
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site Search Index Generator - Lucid Framework</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .json-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .json-header {
+            background-color: #f8f9fa;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .json-content {
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 0;
+        }
+        
+        pre {
+            margin: 0;
+            padding: 20px;
+            background: white;
+            font-size: 13px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .copy-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .copy-btn:hover {
+            background: #0056b3;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .back-link {
+            display: inline-block;
+            color: #007bff;
+            text-decoration: none;
+            margin-bottom: 20px;
+        }
+        
+        .back-link:hover {
+            text-decoration: underline;
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+        }
+        
+        .header-actions {
+            flex-shrink: 0;
+        }
+        
+        .refresh-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s;
+        }
+        
+        .refresh-btn:hover {
+            background: #218838;
+        }
+        
+        .refresh-btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .crawl-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s;
+            margin-right: 10px;
+        }
+        
+        .crawl-btn:hover {
+            background: #0056b3;
+        }
+        
+        .crawl-btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .crawl-icon {
+            font-size: 16px;
+        }
+        
+        .refresh-icon {
+            font-size: 16px;
+            transition: transform 0.5s ease;
+        }
+        
+        .refresh-btn.loading .refresh-icon {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .cache-status {
+            background: #e7f3ff;
+            color: #0066cc;
+            padding: 12px 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border: 1px solid #b3d9ff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+        }
+        
+        .cache-clear-btn {
+            background: transparent;
+            color: #0066cc;
+            border: 1px solid #0066cc;
+            padding: 4px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 15px;
+        }
+        
+        .cache-clear-btn:hover {
+            background: #0066cc;
+            color: white;
+        }
+        
+        .progress-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .progress-header h3 {
+            margin: 0;
+            color: #333;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #007bff, #0056b3);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+        
+        .progress-details {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        #progress-text {
+            font-weight: 500;
+            color: #007bff;
+        }
+    </style>
+</head>
+<body data-site-id={siteId}>
+    <a href="/lucid/" class="back-link">← Back to Admin</a>
+
+    <AdminNav />
+
+    <div class="header">
+        <div class="header-content">
+            <div>
+                <h1>Site Search Index Generator</h1>
+                <p>Generate a complete JSON search index by crawling all CMS collections and static pages.</p>
+                <p><strong>Site ID:</strong> {siteId || 'Not provided'} | <strong>User:</strong> {user.userEmail}</p>
+            </div>
+            <div class="header-actions">
+                {canCrawl && (
+                    <button id="crawl-btn" class="crawl-btn">
+                        <span class="crawl-icon">🕷️</span>
+                        Start Crawling
+                    </button>
+                )}
+                <button id="refresh-btn" class="refresh-btn">
+                    <span class="refresh-icon">🔄</span>
+                    Refresh Data
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="cache-status" class="cache-status" style="display: none;">
+        <strong>📦 Cached Data:</strong> <span id="cache-info"></span>
+        <button id="cache-clear-btn" class="cache-clear-btn">Clear Cache</button>
+    </div>
+    
+    <div id="progress-container" class="progress-container" style="display: none;">
+        <div class="progress-header">
+            <h3>Crawling Progress</h3>
+            <span id="progress-text">Preparing to crawl...</span>
+        </div>
+        <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <div class="progress-details">
+            <span id="progress-details-text">Ready to start</span>
+        </div>
+    </div>
+    
+    {error ? (
+        <div class="status error">
+            <strong>Error:</strong> {error}
+        </div>
+    ) : canCrawl && searchIndex.length === 0 ? (
+        <div class="status info">
+            <strong>Ready to crawl!</strong> Click "Start Crawling" to generate a fresh search index, or check if cached data is available.
+        </div>
+    ) : searchIndex.length > 0 ? (
+        <>
+            <div class="status success">
+                <strong>Success!</strong> Generated search index with {searchIndex.length} items.
+            </div>
+            
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-number">{searchIndex.length}</div>
+                    <div class="stat-label">Total Items</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{searchIndex.filter(item => item.type !== 'Page').length}</div>
+                    <div class="stat-label">CMS Items</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{searchIndex.filter(item => item.type === 'Page').length}</div>
+                    <div class="stat-label">Static Pages</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{new Set(searchIndex.map(item => item.type)).size}</div>
+                    <div class="stat-label">Content Types</div>
+                </div>
+            </div>
+            
+            <div class="json-container">
+                <div class="json-header">
+                    <h3>Generated Search Index JSON</h3>
+                    <button id="copy-json-btn" class="copy-btn">Copy JSON</button>
+                </div>
+                <div class="json-content">
+                    <pre id="json-output">{JSON.stringify(searchIndex, null, 2)}</pre>
+                </div>
+            </div>
+        </>
+    ) : (
+        <div class="status info">
+            <strong>No data available.</strong> Please check your configuration and try again.
+        </div>
+    )}
+    
+    <script>
+        // Cache management constants
+        const CACHE_KEY = 'lucid_search_index';
+        const CACHE_META_KEY = 'lucid_search_index_meta';
+        const CACHE_TTL_HOURS = 24; // Cache expires after 24 hours
+        const MAX_CACHE_SIZE_MB = 10; // Maximum cache size in megabytes
+        
+        // Global crawling state
+        let isCrawling = false;
+        
+        // Cached DOM elements (initialized after DOM load)
+        let domElements = {};
+        
+        // Initialize DOM element cache
+        function initializeDOMCache() {
+            domElements = {
+                // Progress elements
+                progressContainer: document.getElementById('progress-container'),
+                progressFill: document.getElementById('progress-fill'),
+                progressText: document.getElementById('progress-text'),
+                progressDetails: document.getElementById('progress-details-text'),
+                
+                // Button elements
+                crawlBtn: document.getElementById('crawl-btn'),
+                refreshBtn: document.getElementById('refresh-btn'),
+                copyBtn: document.getElementById('copy-json-btn'),
+                cacheClearBtn: document.getElementById('cache-clear-btn'),
+                
+                // Status elements
+                cacheStatus: document.getElementById('cache-status'),
+                cacheInfo: document.getElementById('cache-info'),
+                
+                // Content elements
+                jsonOutput: document.getElementById('json-output'),
+                
+                // Status containers
+                statusSuccess: document.querySelector('.status.success'),
+                statusError: document.querySelector('.status.error'),
+                statusInfo: document.querySelector('.status.info'),
+                
+                // Layout containers
+                statsContainer: document.querySelector('.stats'),
+                jsonContainer: document.querySelector('.json-container'),
+                statNumbers: document.querySelectorAll('.stat-number')
+            };
+        }
+        
+        // Debounce utility function
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // Error handling classes and utilities
+        class AppError extends Error {
+            constructor(message, type = 'generic', details = {}) {
+                super(message);
+                this.name = 'AppError';
+                this.type = type;
+                this.details = details;
+                this.timestamp = new Date().toISOString();
+            }
+        }
+        
+        class NetworkError extends AppError {
+            constructor(message, statusCode, details = {}) {
+                super(message, 'network', details);
+                this.name = 'NetworkError';
+                this.statusCode = statusCode;
+            }
+        }
+        
+        class CacheError extends AppError {
+            constructor(message, operation, details = {}) {
+                super(message, 'cache', details);
+                this.name = 'CacheError';
+                this.operation = operation;
+            }
+        }
+        
+        class ValidationError extends AppError {
+            constructor(message, field, details = {}) {
+                super(message, 'validation', details);
+                this.name = 'ValidationError';
+                this.field = field;
+            }
+        }
+        
+        // User-friendly error handler
+        function handleError(error, context = 'Unknown operation') {
+            console.error(`Error in ${context}:`, error);
+            
+            let userMessage = 'An unexpected error occurred.';
+            let shouldShowTechnicalDetails = false;
+            
+            if (error instanceof NetworkError) {
+                userMessage = `Network error: ${error.message}`;
+                if (error.statusCode === 401) {
+                    userMessage = 'Authentication required. Please refresh the page and try again.';
+                } else if (error.statusCode === 403) {
+                    userMessage = 'Access denied. You may not have permission for this operation.';
+                } else if (error.statusCode === 429) {
+                    userMessage = 'Too many requests. Please wait a moment and try again.';
+                } else if (error.statusCode >= 500) {
+                    userMessage = 'Server error. Please try again later.';
+                }
+            } else if (error instanceof CacheError) {
+                userMessage = `Cache ${error.operation} failed: ${error.message}`;
+                shouldShowTechnicalDetails = false;
+            } else if (error instanceof ValidationError) {
+                userMessage = `Validation error${error.field ? ` in ${error.field}` : ''}: ${error.message}`;
+            } else if (error.name === 'QuotaExceededError') {
+                userMessage = 'Storage quota exceeded. Try clearing your browser cache.';
+            } else {
+                // Generic error
+                userMessage = error.message || 'An unexpected error occurred.';
+                shouldShowTechnicalDetails = true;
+            }
+            
+            return {
+                userMessage,
+                shouldShowTechnicalDetails,
+                error,
+                context
+            };
+        }
+        
+        // Initialize event listeners with debouncing
+        function initializeEventListeners() {
+            const { crawlBtn, refreshBtn, copyBtn, cacheClearBtn } = domElements;
+            
+            // Add event listeners with debouncing to prevent double-clicks
+            if (crawlBtn) {
+                crawlBtn.addEventListener('click', debounce(startCrawling, 300));
+            }
+            
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', debounce(refreshData, 300));
+            }
+            
+            if (copyBtn) {
+                copyBtn.addEventListener('click', debounce(copyToClipboard, 300));
+            }
+            
+            if (cacheClearBtn) {
+                cacheClearBtn.addEventListener('click', debounce(clearCache, 300));
+            }
+        }
+        
+        // Utility functions
+        function getTimeAgo(date) {
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMins / 60);
+            const diffDays = Math.floor(diffHours / 24);
+            
+            if (diffMins < 1) return 'just now';
+            if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+            if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+            return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+        }
+        
+        function updateProgress(percentage, text, details) {
+            const { progressFill, progressText, progressDetails } = domElements;
+            
+            if (progressFill) progressFill.style.width = percentage + '%';
+            if (progressText) progressText.textContent = text;
+            if (progressDetails) progressDetails.textContent = details;
+        }
+        
+        function clearCurrentResults() {
+            const { statusSuccess, statusError, statusInfo, statsContainer, jsonContainer } = domElements;
+            
+            if (statusSuccess) statusSuccess.style.display = 'none';
+            if (statusError) statusError.style.display = 'none';
+            if (statusInfo) statusInfo.style.display = 'none';
+            if (statsContainer) statsContainer.style.display = 'none';
+            if (jsonContainer) jsonContainer.style.display = 'none';
+        }
+        
+        function showCacheStatus(meta) {
+            const { cacheStatus, cacheInfo } = domElements;
+            
+            if (cacheStatus && cacheInfo && meta) {
+                const date = new Date(meta.timestamp);
+                const timeAgo = getTimeAgo(date);
+                const sizeInfo = meta.sizeMB ? `, ${meta.sizeMB.toFixed(2)}MB` : '';
+                const expiresIn = CACHE_TTL_HOURS - Math.floor((new Date().getTime() - date.getTime()) / (1000 * 60 * 60));
+                
+                cacheInfo.textContent = `${meta.itemCount} items cached ${timeAgo}${sizeInfo} (expires in ${expiresIn}h)`;
+                cacheStatus.style.display = 'flex';
+            }
+        }
+        
+        // Enhanced cache management functions
+        function getCacheSize(data) {
+            // Calculate approximate size in bytes
+            const jsonString = JSON.stringify(data);
+            return new Blob([jsonString]).size;
+        }
+        
+        function isCacheExpired(timestamp) {
+            const now = new Date().getTime();
+            const cacheTime = new Date(timestamp).getTime();
+            const hoursElapsed = (now - cacheTime) / (1000 * 60 * 60);
+            return hoursElapsed > CACHE_TTL_HOURS;
+        }
+        
+        function saveToCache(searchIndex) {
+            try {
+                if (!searchIndex || !Array.isArray(searchIndex)) {
+                    throw new ValidationError('Invalid search index data', 'searchIndex');
+                }
+                
+                const meta = {
+                    timestamp: new Date().toISOString(),
+                    itemCount: searchIndex.length,
+                    siteId: new URLSearchParams(window.location.search).get('site_id') || 'default',
+                    version: '1.0.0'
+                };
+                
+                // Check cache size
+                const cacheSize = getCacheSize(searchIndex);
+                const cacheSizeMB = cacheSize / (1024 * 1024);
+                
+                if (cacheSizeMB > MAX_CACHE_SIZE_MB) {
+                    throw new CacheError(`Data size (${cacheSizeMB.toFixed(2)}MB) exceeds maximum limit (${MAX_CACHE_SIZE_MB}MB)`, 'save');
+                }
+                
+                // Add size info to meta
+                meta.sizeBytes = cacheSize;
+                meta.sizeMB = cacheSizeMB;
+                
+                localStorage.setItem(CACHE_KEY, JSON.stringify(searchIndex));
+                localStorage.setItem(CACHE_META_KEY, JSON.stringify(meta));
+                
+                showCacheStatus(meta);
+                console.log(`Cache saved: ${meta.itemCount} items, ${cacheSizeMB.toFixed(2)}MB`);
+                return true;
+            } catch (error) {
+                const errorInfo = handleError(error, 'Cache Save');
+                
+                // Handle quota exceeded error with user-friendly message
+                if (error.name === 'QuotaExceededError') {
+                    console.warn('LocalStorage quota exceeded. Clearing old cache...');
+                    clearCacheStorage();
+                    showCrawlError('Storage full. Cache cleared, please try again.');
+                } else {
+                    console.error('Cache save failed:', errorInfo.userMessage);
+                }
+                return false;
+            }
+        }
+        
+        function loadFromCache() {
+            try {
+                const cachedData = localStorage.getItem(CACHE_KEY);
+                const cachedMeta = localStorage.getItem(CACHE_META_KEY);
+                
+                if (!cachedData || !cachedMeta) {
+                    return false; // No cache available
+                }
+                
+                let searchIndex, meta;
+                
+                try {
+                    searchIndex = JSON.parse(cachedData);
+                    meta = JSON.parse(cachedMeta);
+                } catch (parseError) {
+                    throw new CacheError('Invalid cache data format', 'load', { parseError });
+                }
+                
+                // Validate cache data structure
+                if (!Array.isArray(searchIndex)) {
+                    throw new CacheError('Cache contains invalid search index data', 'load');
+                }
+                
+                if (!meta.timestamp) {
+                    throw new CacheError('Cache metadata is missing timestamp', 'load');
+                }
+                
+                // Check if cache is expired
+                if (isCacheExpired(meta.timestamp)) {
+                    console.log('Cache expired, clearing...');
+                    clearCacheStorage();
+                    return false;
+                }
+                
+                // Check version compatibility and data integrity
+                if (meta.version && searchIndex.length > 0) {
+                    console.log(`Cache loaded: ${meta.itemCount} items, ${(meta.sizeMB || 0).toFixed(2)}MB, ${getTimeAgo(new Date(meta.timestamp))}`);
+                    
+                    // Update the page with cached data
+                    updatePageWithData(searchIndex, true);
+                    showCacheStatus(meta);
+                    return true;
+                }
+                
+                return false;
+            } catch (error) {
+                const errorInfo = handleError(error, 'Cache Load');
+                console.warn('Cache load failed, clearing corrupted cache:', errorInfo.userMessage);
+                
+                // Clear corrupted cache
+                clearCacheStorage();
+                return false;
+            }
+        }
+        
+        function clearCacheStorage() {
+            try {
+                localStorage.removeItem(CACHE_KEY);
+                localStorage.removeItem(CACHE_META_KEY);
+                console.log('Cache storage cleared');
+            } catch (error) {
+                console.error('Error clearing cache storage:', error);
+            }
+        }
+        
+        function updatePageWithData(searchIndex, fromCache = false) {
+            const { jsonOutput, statNumbers, statusSuccess } = domElements;
+            
+            // Update JSON output
+            if (jsonOutput) {
+                jsonOutput.textContent = JSON.stringify(searchIndex, null, 2);
+            }
+            
+            // Update stats
+            const cmsItems = searchIndex.filter(item => item.type !== 'Page');
+            const pageItems = searchIndex.filter(item => item.type === 'Page');
+            const contentTypes = new Set(searchIndex.map(item => item.type));
+            
+            // Update stat numbers
+            if (statNumbers && statNumbers.length >= 4) {
+                statNumbers[0].textContent = searchIndex.length;
+                statNumbers[1].textContent = cmsItems.length;
+                statNumbers[2].textContent = pageItems.length;
+                statNumbers[3].textContent = contentTypes.size;
+            }
+            
+            // Update success message
+            if (statusSuccess) {
+                const statusText = fromCache ? 
+                    `📦 Loaded from cache: ${searchIndex.length} items` :
+                    `✅ Generated search index with ${searchIndex.length} items`;
+                statusSuccess.innerHTML = `<strong>${fromCache ? 'Cached Data!' : 'Success!'}</strong> ${statusText.replace(/^[📦✅]\s*/, '')}`;
+            }
+        }
+        
+        function showCrawlSuccess(summary, rateLimitingStats = null) {
+            const { progressContainer, statusSuccess, statusInfo, statsContainer, jsonContainer } = domElements;
+            
+            // Hide progress container
+            if (progressContainer) progressContainer.style.display = 'none';
+            
+            // Show success status with rate limiting info
+            const statusDiv = statusSuccess || statusInfo;
+            if (statusDiv) {
+                statusDiv.className = 'status success';
+                let message = `Generated search index with ${summary.totalItems} items.`;
+                if (rateLimitingStats && rateLimitingStats.rateLimitHits > 0) {
+                    message += ` (${rateLimitingStats.rateLimitHits} rate limits handled, ${rateLimitingStats.successRate} success rate)`;
+                }
+                statusDiv.innerHTML = `<strong>Success!</strong> ${message}`;
+                statusDiv.style.display = 'block';
+            }
+            
+            // Show stats and JSON container
+            if (statsContainer) statsContainer.style.display = 'grid';
+            if (jsonContainer) jsonContainer.style.display = 'block';
+        }
+        
+        function showCrawlError(errorMessage) {
+            const { progressContainer, statusInfo, statusError } = domElements;
+            
+            // Hide progress container
+            if (progressContainer) progressContainer.style.display = 'none';
+            
+            // Show error status
+            const statusDiv = statusInfo || statusError;
+            if (statusDiv) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `<strong>Error:</strong> ${errorMessage}`;
+                statusDiv.style.display = 'block';
+            }
+        }
+        
+        // Copy to clipboard functions
+        function showCopySuccess(btn, originalText) {
+            btn.textContent = 'Copied!';
+            btn.style.backgroundColor = '#28a745';
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.style.backgroundColor = '#007bff';
+            }, 2000);
+        }
+        
+        function selectJsonText() {
+            const { jsonOutput } = domElements;
+            if (jsonOutput && window.getSelection && document.createRange) {
+                const range = document.createRange();
+                range.selectNodeContents(jsonOutput);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+            } else if (jsonOutput && document.body.createTextRange) {
+                const range = document.body.createTextRange();
+                range.moveToElementText(jsonOutput);
+                range.select();
+            }
+        }
+        
+        function fallbackCopyToClipboard(text, btn, originalText) {
+            try {
+                // Create a temporary textarea element
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-999999px';
+                textArea.style.top = '-999999px';
+                document.body.appendChild(textArea);
+                
+                // Select and copy the text
+                textArea.focus();
+                textArea.select();
+                
+                const successful = document.execCommand('copy');
+                document.body.removeChild(textArea);
+                
+                if (successful) {
+                    showCopySuccess(btn, originalText);
+                } else {
+                    throw new Error('execCommand failed');
+                }
+            } catch (err) {
+                console.error('Fallback copy failed: ', err);
+                // Final fallback: select the JSON text for manual copying
+                selectJsonText();
+                alert('Copy failed. The JSON text has been selected - please press Ctrl+C (or Cmd+C on Mac) to copy manually.');
+            }
+        }
+        
+        // Global functions for button handlers
+        function startCrawling() {
+            if (isCrawling) return;
+            
+            isCrawling = true;
+            const { crawlBtn, progressContainer } = domElements;
+            
+            // Update UI state
+            if (crawlBtn) {
+                crawlBtn.disabled = true;
+                crawlBtn.innerHTML = '<span class="crawl-icon">🕷️</span> Crawling...';
+            }
+            if (progressContainer) progressContainer.style.display = 'block';
+            
+            // Clear any existing results
+            clearCurrentResults();
+            
+            // Start the crawling process
+            performCrawling().finally(() => {
+                // Reset UI
+                if (crawlBtn) {
+                    crawlBtn.disabled = false;
+                    crawlBtn.innerHTML = '<span class="crawl-icon">🕷️</span> Start Crawling';
+                }
+                isCrawling = false;
+            });
+        }
+        
+        async function performCrawling() {
+            try {
+                // Get site ID from current page
+                const urlParams = new URLSearchParams(window.location.search);
+                const siteId = urlParams.get('site_id') || document.querySelector('[data-site-id]')?.getAttribute('data-site-id');
+                
+                console.log('Site ID found:', siteId);
+                
+                if (!siteId) {
+                    throw new ValidationError('Site ID is required but was not found', 'siteId', {
+                        urlParams: urlParams.toString(),
+                        dataSiteId: document.querySelector('[data-site-id]')?.getAttribute('data-site-id')
+                    });
+                }
+                
+                updateProgress(10, 'Starting crawl...', `Site ID: ${siteId}`);
+                
+                console.log('Making API call to /lucid/api/admin/crawl-progress');
+                
+                // Make API call to start crawling
+                let response;
+                try {
+                    response = await fetch('/lucid/api/admin/crawl-progress', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ siteId })
+                    });
+                } catch (fetchError) {
+                    throw new NetworkError('Failed to connect to crawling service', 0, { 
+                        originalError: fetchError.message,
+                        endpoint: '/lucid/api/admin/crawl-progress'
+                    });
+                }
+                
+                console.log('API response status:', response.status);
+                
+                let result;
+                try {
+                    result = await response.json();
+                } catch (jsonError) {
+                    throw new NetworkError('Invalid response format from server', response.status, {
+                        originalError: jsonError.message
+                    });
+                }
+                
+                console.log('API result:', result);
+                
+                if (!response.ok) {
+                    throw new NetworkError(
+                        result.error || `Server returned ${response.status} error`, 
+                        response.status,
+                        { apiResponse: result }
+                    );
+                }
+                
+                if (!result.success) {
+                    throw new AppError(result.error || 'Crawling operation failed', 'crawl');
+                }
+                
+                // Validate response structure
+                if (!result.searchIndex || !Array.isArray(result.searchIndex)) {
+                    throw new AppError('Invalid crawling response: missing or invalid search index', 'crawl');
+                }
+                
+                // Update progress through the progress updates
+                if (result.progressUpdates && result.progressUpdates.length > 0) {
+                    for (const update of result.progressUpdates) {
+                        updateProgress(update.percentage, update.message, update.details);
+                        // Add small delay to show progress
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                }
+                
+                // Save results to cache and update UI
+                const cacheSaved = saveToCache(result.searchIndex);
+                if (!cacheSaved) {
+                    console.warn('Results could not be cached, but crawling completed successfully');
+                }
+                
+                updatePageWithData(result.searchIndex, false);
+                
+                // Show success message
+                showCrawlSuccess(result.summary, result.rateLimitingStats);
+                
+            } catch (error) {
+                const errorInfo = handleError(error, 'Website Crawling');
+                console.error('Crawling failed:', errorInfo);
+                
+                updateProgress(0, 'Crawling failed', errorInfo.userMessage);
+                
+                // Show user-friendly error in UI
+                showCrawlError(errorInfo.userMessage);
+            }
+        }
+        
+        function refreshData() {
+            const { cacheStatus, statusError, statusSuccess, statusInfo } = domElements;
+            
+            // Clear cache and show ready state
+            try {
+                clearCacheStorage();
+                
+                // Hide cache status
+                if (cacheStatus) {
+                    cacheStatus.style.display = 'none';
+                }
+                
+                // Clear any existing results
+                clearCurrentResults();
+                
+                // Show ready state
+                const statusDiv = statusError || statusSuccess || statusInfo;
+                if (statusDiv) {
+                    statusDiv.className = 'status info';
+                    statusDiv.innerHTML = '<strong>Cache cleared!</strong> Click "Start Crawling" to generate a fresh search index.';
+                    statusDiv.style.display = 'block';
+                }
+                
+                console.log('Cache cleared successfully');
+            } catch (error) {
+                console.error('Error clearing cache:', error);
+                alert('Error clearing cache');
+            }
+        }
+        
+        function clearCache() {
+            const { cacheStatus } = domElements;
+            
+            try {
+                clearCacheStorage();
+                
+                // Hide cache status
+                if (cacheStatus) {
+                    cacheStatus.style.display = 'none';
+                }
+                
+                alert('Cache cleared successfully!');
+            } catch (error) {
+                console.error('Error clearing cache:', error);
+                alert('Error clearing cache');
+            }
+        }
+        
+        function copyToClipboard() {
+            const { jsonOutput, copyBtn } = domElements;
+            
+            if (!jsonOutput || !copyBtn) {
+                console.error('Could not find JSON output or copy button');
+                return;
+            }
+            
+            const jsonText = jsonOutput.textContent;
+            const originalText = copyBtn.textContent;
+            
+            // Try modern clipboard API first
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(jsonText).then(() => {
+                    showCopySuccess(copyBtn, originalText);
+                }).catch(err => {
+                    console.error('Clipboard API failed: ', err);
+                    fallbackCopyToClipboard(jsonText, copyBtn, originalText);
+                });
+            } else {
+                // Fallback for older browsers or non-secure contexts
+                fallbackCopyToClipboard(jsonText, copyBtn, originalText);
+            }
+        }
+        
+        // Initialize page when DOM is loaded
+        window.addEventListener('DOMContentLoaded', function() {
+            // Initialize DOM element cache first
+            initializeDOMCache();
+            
+            // Initialize event listeners with debouncing
+            initializeEventListeners();
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const shouldRefresh = urlParams.get('refresh') === 'true';
+            
+            if (!shouldRefresh) {
+                loadFromCache();
+            }
+            
+            // If we have server-generated data, save it to cache
+            const { jsonOutput } = domElements;
+            if (jsonOutput && jsonOutput.textContent.trim() && jsonOutput.textContent.trim() !== '[]') {
+                try {
+                    const searchIndex = JSON.parse(jsonOutput.textContent);
+                    saveToCache(searchIndex);
+                } catch (error) {
+                    console.error('Error parsing server data:', error);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

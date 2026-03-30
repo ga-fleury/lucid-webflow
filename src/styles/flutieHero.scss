@@ -1,0 +1,164 @@
+#canvasContainer {
+    position: relative;
+    width: 100svw;
+    height: 100svh;
+    overflow: hidden;
+}
+
+#canvasContainer .flute-canvas {
+    display: block;
+    width: 100svw;
+    height: 100svh;
+    object-fit: cover;
+    transition: opacity 22s ease;
+    will-change: opacity;
+    opacity: 0;
+}
+
+// #canvasContainer .flute-canvas.is-hidden {
+//     opacity: 0;
+//     visibility: hidden;
+// }
+
+// #canvasContainer .flute-canvas.is-ready {
+//     visibility: visible;
+// }
+
+/* Mobile portrait breakpoint */
+@media (max-width: 768px) and (orientation: portrait) {
+    #canvasContainer .flute-canvas {
+        object-fit: cover;
+        object-position: center;
+    }
+}
+
+/* Mobile landscape breakpoint */
+@media (max-width: 768px) and (orientation: landscape) {
+    #canvasContainer .flute-canvas {
+        object-fit: cover;
+        object-position: center;
+    }
+}
+
+#canvasContainer .flute-controls {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    z-index: 1000;
+}
+
+/* Custom lil-gui styling */
+.lil-gui {
+    --background-color: rgba(0, 0, 0, 0.9);
+    --text-color: #ffffff;
+    --title-background-color: rgba(255, 255, 255, 0.1);
+    --title-text-color: #ffffff;
+    --widget-color: rgba(255, 255, 255, 0.1);
+    --hover-color: rgba(255, 255, 255, 0.2);
+    --focus-color: rgba(255, 255, 255, 0.3);
+    --number-color: #ff6b6b;
+    --string-color: #4ecdc4;
+}
+
+#canvasContainer .flute-status {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    background: rgba(18, 22, 29, 0.82);
+    color: rgba(255, 255, 255, 0.85);
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 12px;
+    z-index: 1000;
+    display: none;
+    pointer-events: none;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+#canvasContainer .flute-media-controls {
+    position: absolute;
+    bottom: 30px;
+    right: 30px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    z-index: 1002;
+    pointer-events: auto;
+}
+
+#canvasContainer .flute-play-pause-container {
+    position: relative;
+    width: 44px;
+    height: 44px;
+}
+
+#canvasContainer .flute-play-pause-button {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.7), rgba(242, 233, 216, 0.25));
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    z-index: 2;
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+
+#canvasContainer .flute-play-pause-button:hover {
+    border-color: rgba(255, 255, 255, 0.55);
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.75), rgba(245, 236, 220, 0.32));
+}
+
+#canvasContainer .flute-play-pause-button:active {
+    transform: scale(0.97);
+}
+
+#canvasContainer .flute-play-pause-button svg {
+    width: 16px;
+    height: 16px;
+    fill: #f4ede3;
+    transition: opacity 0.2s ease;
+    filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.55));
+    pointer-events: none;
+}
+
+#canvasContainer .flute-progress-ring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    transform: rotate(-90deg);
+    pointer-events: none;
+    z-index: 3;
+}
+
+#canvasContainer .flute-progress-ring-circle {
+    stroke: rgba(255, 245, 232, 0.35);
+    stroke-width: 3;
+    fill: none;
+    stroke-dasharray: 0 113;
+    transition: stroke-dasharray 0.1s ease;
+}
+
+#canvasContainer .flute-progress-ring-progress {
+    stroke: #B05A36;
+    stroke-width: 3;
+    fill: none;
+    stroke-linecap: round;
+    stroke-dasharray: 0 113;
+    transition: stroke-dasharray 0.1s ease, opacity 0.3s ease;
+    filter: drop-shadow(0 0 5px rgba(244, 198, 157, 0.55));
+}
+
+#canvasContainer .flute-time-display {
+    display: none;
+}

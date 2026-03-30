@@ -1,0 +1,185 @@
+---
+// Module Analyzer Admin Page
+import AdminNav from '../../components/AdminNav.astro';
+import { getSiteConfig, scanSitePages, getSiteInfo } from '../../lib/webflow-helpers.js'
+
+// Server-side data loading
+const { user, isAuthenticated } = Astro.locals
+
+if (!isAuthenticated) {
+    return Astro.redirect('/lucid/auth')
+}
+
+// Get site configuration from environment
+const env = Astro.locals?.runtime?.env
+const siteConfig = getSiteConfig(env)
+
+// Try to get site ID from URL parameter first, then fall back to environment
+const urlParams = new URL(Astro.request.url).searchParams
+const siteIdFromUrl = urlParams.get('site_id')
+const siteId = siteIdFromUrl || siteConfig.siteId
+
+// Get site information and scan pages
+let pagesData = null
+let siteInfo = null
+let errorMessage = null
+
+try {
+    if (siteId) {
+        // Get access token from session
+        const accessToken = user?.accessToken
+
+        // Fetch site information and pages in parallel
+        const [siteInfoResult, pagesResult] = await Promise.all([
+            getSiteInfo(siteId, accessToken),
+            scanSitePages(siteId, accessToken),
+        ])
+
+        siteInfo = siteInfoResult
+        pagesData = pagesResult
+    } else {
+        errorMessage =
+            'No site ID provided. Add ?site_id=YOUR_SITE_ID to the URL or configure WEBFLOW_SITE_ID in environment variables'
+    }
+} catch (error) {
+    console.error('Error loading site data:', error)
+    errorMessage = `Failed to load site data: ${error.message}`
+}
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Module Analyzer - Lucid Framework</title>
+        <link rel="stylesheet" href="/lucid/styles/code-injection.css" />
+    </head>
+    <body>
+        <div class="container">
+            <AdminNav />
+
+            <header class="page-header">
+                <h1>🔍 Module Analyzer</h1>
+                <div class="user-info">
+                    <span>👤 {user?.userEmail}</span>
+                    <a href="/lucid/auth/logout" class="btn btn-secondary">Logout</a>
+                </div>
+            </header>
+
+            <div class="main-content">
+                <!-- Site Information -->
+                <div class="site-info" data-site-id={siteId}>
+                    <h2>🌐 Site: {siteInfo?.displayName || siteId || 'Not configured'}</h2>
+                    {
+                        siteInfo?.customDomain && (
+                            <p class="site-domain">
+                                🔗{' '}
+                                <a href={`https://${siteInfo.customDomain}`} target="_blank">
+                                    {siteInfo.customDomain}
+                                </a>
+                            </p>
+                        )
+                    }
+                    <div class="site-stats">
+                        <span class="stat">
+                            📄 {pagesData?.totalPages || 0} Pages
+                        </span>
+                        <span class="stat">
+                            🔧 {siteConfig.hasCredentials ? 'Authenticated' : 'No Credentials'}
+                        </span>
+                        <span class="stat">
+                            ⏰ Last Scan: {
+                                pagesData?.scannedAt ? new Date(pagesData.scannedAt).toLocaleTimeString() : 'Never'
+                            }
+                        </span>
+                        {
+                            siteInfo?.lastUpdated && (
+                                <span class="stat">
+                                    📝 Updated: {new Date(siteInfo.lastUpdated).toLocaleDateString()}
+                                </span>
+                            )
+                        }
+                    </div>
+                    <button id="refreshPages" class="btn btn-secondary">🔄 Refresh Pages</button>
+                </div>
+
+                <!-- Module Analyzer Form -->
+                <div class="code-injection-form">
+                    <h3>🧩 Module Scanner & Injector</h3>
+
+                    <div class="form-grid">
+                        <!-- Page Selection -->
+                        <div class="form-group">
+                            <label for="pageSelect">📄 Select Page:</label>
+                            <select id="pageSelect" class="form-control">
+                                <option value="">Choose a page...</option>
+                                {
+                                    pagesData?.pages?.map((page) => (
+                                        <option value={page.id} data-page-name={page.displayName}>
+                                            {page.displayName} {page.isHome ? '(Home)' : ''} - /{page.slug || ''}
+                                        </option>
+                                    ))
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Processing Options -->
+                        <div class="form-group">
+                            <label>⚙️ Processing Options:</label>
+                            <div class="checkboxes">
+                                <label
+                                    ><input type="checkbox" id="replaceExisting" checked /> Replace Existing Module Script</label
+                                >
+                            </div>
+                            <p style="font-size: 0.85em; color: #666; margin-top: 8px;">
+                                📦 Modules are pre-bundled and optimized with Rollup
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="form-actions">
+                        <button id="scanForModules" class="btn btn-primary">🔍 Scan Page for Modules</button>
+                        <button id="bundleAndInject" class="btn btn-success" style="display: none;"
+                            >🚀 Bundle & Inject Modules</button
+                        >
+                    </div>
+
+                    <!-- Scan Results -->
+                    <div id="scanResults" class="process-status" style="display: none;">
+                        <h4>📊 Scan Results</h4>
+                        <div id="scanSteps" class="status-steps"></div>
+                        <div id="modulesList" class="code-preview" style="display: none;">
+                            <h5>Found Modules:</h5>
+                            <div id="modulesDetails"></div>
+                        </div>
+                    </div>
+
+                    <!-- Processing Status -->
+                    <div id="processStatus" class="process-status" style="display: none;">
+                        <h4>📊 Processing Status</h4>
+                        <div id="statusSteps" class="status-steps"></div>
+                        <div id="codePreview" class="code-preview" style="display: none;">
+                            <h5>Bundled Code:</h5>
+                            <pre id="processedCode" class="code-display"></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Module Analysis History -->
+                <div class="injection-history" id="moduleHistory">
+                    <h3>📋 Module Analysis History</h3>
+                    <div id="historyList" class="history-list">
+                        <p class="no-history">No module analyses yet. Select a page and scan for modules!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status Messages -->
+            <div id="statusMessages" class="status-messages"></div>
+        </div>
+
+        <script src="../../scripts/module-analyzer.ts"></script>
+    </body>
+</html>

@@ -1,0 +1,151 @@
+---
+import AdminNav from '../../components/AdminNav.astro';
+
+// Simple Authentication Test Page
+const { user, isAuthenticated } = Astro.locals;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication Test - Lucid Framework</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .auth-status {
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .authenticated {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .not-authenticated {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            padding: 10px 20px;
+            text-decoration: none;
+            border-radius: 5px;
+            display: inline-block;
+            margin: 10px 5px;
+        }
+        .btn:hover {
+            background: #0056b3;
+        }
+        .info-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <AdminNav />
+
+    <h1>🔐 Authentication Test</h1>
+
+    {isAuthenticated ? (
+        <div class="auth-status authenticated">
+            <h2>✅ Authenticated</h2>
+            <p><strong>User Email:</strong> {user?.userEmail}</p>
+            <p><strong>Session ID:</strong> {user?.sessionId}</p>
+            {user?.siteId && <p><strong>Site ID:</strong> {user.siteId}</p>}
+        </div>
+    ) : (
+        <div class="auth-status not-authenticated">
+            <h2>❌ Not Authenticated</h2>
+            <p>You need to authenticate with Webflow to access protected features.</p>
+        </div>
+    )}
+    
+    <div class="info-box">
+        <h3>Test Actions:</h3>
+        <a href="/lucid/auth" class="btn">🔑 Login with Webflow</a>
+        <a href="/lucid/auth/logout" class="btn">🚪 Logout</a>
+        <a href="/lucid/api/admin/status" class="btn" target="_blank">📊 Check API Status</a>
+        <a href="/lucid/debug-auth" class="btn">🔍 Debug Auth</a>
+    </div>
+    
+    <div class="info-box">
+        <h3>🏠 Local Development Setup:</h3>
+        <p>To test Webflow authentication on localhost:</p>
+        <ol>
+            <li><strong>Start dev server:</strong> <code>npm run dev</code></li>
+            <li><strong>Access:</strong> <a href="http://localhost:4321/lucid/admin/auth-test">http://localhost:4321/lucid/admin/auth-test</a></li>
+            <li><strong>Configure OAuth redirect:</strong> Add <code>http://localhost:4321/lucid/auth/callback</code> to your Webflow app</li>
+            <li><strong>Set environment variables:</strong>
+                <pre>WEBFLOW_CLIENT_ID=your-client-id
+WEBFLOW_CLIENT_SECRET=your-client-secret
+WEBFLOW_SITE_ID=your-site-id</pre>
+            </li>
+        </ol>
+    </div>
+    
+    <div class="info-box">
+        <h3>🔧 Environment Check:</h3>
+        <button onclick="checkEnvironment()">Check Environment Variables</button>
+        <div id="envCheck" style="margin-top: 10px;"></div>
+    </div>
+    
+    <div class="info-box">
+        <h3>📝 Authentication Flow:</h3>
+        <ol>
+            <li>Click "Login with Webflow" → redirects to Webflow OAuth</li>
+            <li>Grant permissions → Webflow redirects back with code</li>
+            <li>System exchanges code for access token</li>
+            <li>Session created and stored in cookie</li>
+            <li>You can access protected pages</li>
+        </ol>
+    </div>
+
+    <script>
+        async function checkEnvironment() {
+            const resultDiv = document.getElementById('envCheck');
+            resultDiv.innerHTML = 'Checking...';
+            
+            try {
+                const response = await fetch('/lucid/api/admin/status');
+                const data = await response.json();
+                
+                const envInfo = data.environment || {};
+                
+                resultDiv.innerHTML = `
+                    <h4>Environment Status:</h4>
+                    <ul>
+                        <li>Has Client ID: ${envInfo.hasClientId ? '✅' : '❌'}</li>
+                        <li>Has Client Secret: ${envInfo.hasClientSecret ? '✅' : '❌'}</li>
+                        <li>Deployed On: ${envInfo.deployedOn || 'localhost'}</li>
+                    </ul>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        }
+        
+        // Auto-check environment on load
+        document.addEventListener('DOMContentLoaded', checkEnvironment);
+    </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+.scans-popup {
+    display: block;
+    pointer-events: none;
+    transition: 0.4s ease;
+
+    &.open {
+        pointer-events: auto;
+
+        .scans-popup_container {
+            clip-path: inset(0 0 0 0%);
+            transform: translateX(0px);
+        }
+
+        .scans-popup_overlay {
+            opacity: 0.4;
+        }
+    }
+}
+
+body:has(.scans-popup.open) {
+    overflow: hidden;
+}
+
+.scans-popup_overlay {
+    transition: 0.4s ease;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.scans-popup_container {
+    overflow-y: scroll;
+    height: 100dvh;
+    transition:
+        clip-path 0.8s cubic-bezier(0.76, 0, 0.24, 1),
+        transform 0.8s cubic-bezier(0.76, 0, 0.24, 1);
+    clip-path: inset(0 0 0 100%);
+    transform: translateX(100px);
+}

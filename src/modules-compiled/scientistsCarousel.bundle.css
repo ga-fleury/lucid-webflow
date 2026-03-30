@@ -1,0 +1,1 @@
+[data-module=scientistsCarousel]{position:relative;overflow:hidden;width:100%}[data-ref=slider-wrapper]{display:flex;cursor:grab}[data-ref=slider-wrapper]:active{cursor:grabbing}[data-ref=slide-template]{flex-shrink:0;width:280px}

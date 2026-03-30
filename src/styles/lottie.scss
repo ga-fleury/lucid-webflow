@@ -1,0 +1,32 @@
+// svg:has(.UIBG) {
+//     // backdrop-filter: blur(20px);
+// }
+
+.UIBG,
+.UIBG1,
+.UIBG2,
+.UIBG3,
+.UIBG4 {
+    // backdrop-filter: blur(20px);
+    path {
+        fill: rgba(55, 24, 6, 0.45);
+    }
+}
+.UIBG2 {
+    // backdrop-filter: blur(20px);
+    path {
+        fill: rgba(74, 30, 5, 0.71);
+    }
+}
+.hiw_container svg > g > g:nth-child(2) > g:nth-child(1) > g > path:nth-child(1),
+.hiw_container svg > g > g:nth-child(7) > g:nth-child(1) > g > path:nth-child(1),
+.hiw_container svg > g > g:nth-child(4) > g:nth-child(1) > g > path:nth-child(1),
+.hiw_container svg > g > g:nth-child(3) > g:nth-child(1) > g > path:nth-child(1) {
+    fill: rgba(21, 9, 3, 0.66);
+}
+
+
+// div.three-cols_lottie-parent > div > svg > g > g:nth-child(1) > g > path,
+// div.three-cols_lottie-parent > div > svg > g > g:nth-child(1) > g:nth-child(1) > g > path{
+//     fill: none;
+// }
